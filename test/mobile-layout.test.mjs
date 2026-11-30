@@ -19,11 +19,12 @@ test('名單翻頁在更新後依實際頁首高度定位，保留留白並尊�
       window:{scrollY:900,matchMedia:()=>({matches:reduced}),scrollTo:options=>scroll=options}});
     vm.runInContext(html.slice(html.indexOf('  function scrollListBelowHeader('),html.indexOf('  function MembersPage(')),ctx);
     ctx.scrollListBelowHeader(target);assert.equal(scroll,undefined);
+    target.current.getBoundingClientRect=()=>({top:380});frame();assert.equal(scroll,undefined);
     target.current.getBoundingClientRect=()=>({top:350});frame();
     assert.equal(scroll.top,1250-height-12);assert.equal(scroll.behavior,reduced?'auto':'smooth');
     const nextY=900-scroll.top+350;assert.equal(nextY,height+12);
-    target.current.getBoundingClientRect=()=>({top:-2000});ctx.scrollListBelowHeader(target);frame();assert.equal(scroll.top,0);
-    scroll=undefined;ctx.scrollListBelowHeader(target);target.current=null;frame();assert.equal(scroll,undefined);
+    target.current.getBoundingClientRect=()=>({top:-2000});ctx.scrollListBelowHeader(target);frame();frame();assert.equal(scroll.top,0);
+    scroll=undefined;ctx.scrollListBelowHeader(target);target.current=null;frame();frame();assert.equal(scroll,undefined);
   }
 });
 
@@ -58,7 +59,7 @@ test('精簡摘要仍保留期限、觀望候補與超額警告，管理名單�
     byGender:r=>r,gateQrOf:()=>'',notesOf:()=>[],rulesOf:()=>[],statusMeta:()=>({tone:'',seg:{}}),flow:()=>null,
     metaLine:()=>null,makeGoogleCalendarUrl:()=>'',DateSeal:'DateSeal',Btn:'Btn',Icon:'Icon',RosterCard:'RosterCard',InfoRow:'InfoRow',RuleRows:'RuleRows',Empty:'Empty',
     JADE:'jade',GOLD:'gold',CIN:'red',T1:'primary',T2:'body',T3:'muted',SOFT_CARD:'',PER_COURT:7,
-    BTN:'',BTN_SIZE:{sm:''},BTN_VAR:{soft:'',outline:''}});
+    INPUT:'',BTN:'',BTN_SIZE:{sm:''},BTN_VAR:{soft:'',outline:''}});
   vm.runInContext(html.slice(html.indexOf('  function EventDetail('),html.indexOf('  function StatusBadge(')),ctx);
   for(const count of [0,25,36])for(const isAdmin of [false,true]){
     let opened;
@@ -126,4 +127,70 @@ test('狀態徽記與表單選項使用相同圖示，選擇仍對應原有狀�
     assert.equal(flatten(ctx.StatusBadge({status:key})).find(n=>n.tag==='Icon').props.name,icons[i]);
   }
   assert.equal(flatten(ctx.StatusBadge({status:'legacy'})).find(n=>n.tag==='Icon').props.name,'Check');
+});
+
+test('公開頁首省去單一分頁列，登入後仍可切換全部管理分頁',()=>{
+  const E=(tag,props,...children)=>({tag,props,children});
+  const ctx=vm.createContext({E,D:(className,...children)=>E('div',{className},...children),S:()=>null,
+    useState:v=>[v,()=>{}],FallingCloudMark:'Mark',Icon:'Icon',Btn:'Btn',SECT:'落雲宗',T1:'',T3:'',
+    rankOf:()=>({tone:'master',glyph:'掌',name:'掌門'}),OFFICE_CLASS:{master:'master'}});
+  vm.runInContext(html.slice(html.indexOf('  function TopBar('),html.indexOf('  function ReadOnlyHint(')),ctx);
+  for(const isAdmin of [false,true]){
+    let next;
+    const nodes=flatten(ctx.TopBar({isAdmin,me:{name:'測試'},tab:'events',navigate:tab=>next=tab}));
+    const nav=nodes.filter(n=>n.tag==='button'&&n.props.key);
+    assert.deepEqual(nav.map(n=>n.props.key),isAdmin?['events','members','venues','admin']:[]);
+    assert.ok(nodes.some(n=>n.props?.['aria-label']==='落雲宗，前往試煉佈告'));
+    assert.ok(nodes.some(n=>n.props?.['aria-label']==='開啟門禁玉令產生器'));
+    if(isAdmin){nav[2].props.onClick();assert.equal(next,'venues');}
+    else assert.ok(nodes.some(n=>n.tag==='Btn'&&n.children.includes('入殿')));
+  }
+});
+
+test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，捷徑及傳訊符不受篩選影響',()=>{
+  let values=[],cursor=0,refs=[],refCursor=0,scrolled,modal;
+  const E=(tag,props,...children)=>({tag,props,children,$$typeof:true});
+  const wrap=(tag,className,args)=>{
+    const children=[...args],props=children[0]&&!children[0].$$typeof&&!Array.isArray(children[0])&&typeof children[0]==='object'?children.shift():{};
+    return E(tag,{...props,className},...children);
+  };
+  const ctx=vm.createContext({E,D:(cls,...args)=>wrap('div',cls,args),S:(cls,...args)=>wrap('span',cls,args),
+    useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return[values[i],v=>values[i]=v];},
+    useRef(){const i=refCursor++;return refs[i]||(refs[i]={current:{target:i}});},
+    scrollListBelowHeader:ref=>scrolled=ref,resolveRoster:r=>r,capacityOf:()=>35,fillPct:()=>0,
+    eventLabel:()=>({}),byGender:r=>r,gateQrOf:()=>'',notesOf:()=>[],rulesOf:()=>[],statusMeta:()=>({}),
+    flow:()=>null,metaLine:()=>null,makeGoogleCalendarUrl:()=>'',nameLine:r=>r.nickname,
+    location:{origin:'https://example.test'},
+    DateSeal:'DateSeal',Btn:'Btn',Icon:'Icon',RosterCard:'RosterCard',InfoRow:'InfoRow',RuleRows:'RuleRows',Empty:'Empty',
+    JADE:'',GOLD:'',CIN:'',T1:'',T2:'',T3:'',SOFT_CARD:'',PER_COURT:7,INPUT:'',BTN:'',BTN_SIZE:{sm:''},BTN_VAR:{soft:'',outline:''}});
+  vm.runInContext(html.slice(html.indexOf('  function EventDetail('),html.indexOf('  function StatusBadge(')),ctx);
+  const roster=Array.from({length:26},(_,i)=>({rid:String(i),nickname:i===25?'Needle道友':'道友'+i,status:i===25?'wait':'going',gender:'male'}));
+  const p={ev:{id:'e1',title:'驗收',dateText:'1/1',roster,courts:5},members:[],venues:[],isAdmin:true,setModal:value=>modal=value};
+  const render=()=>{cursor=0;refCursor=0;return flatten(ctx.EventDetail(p));};
+  const search=nodes=>nodes.find(n=>n.tag==='input');
+  const rows=nodes=>nodes.filter(n=>n.tag==='RosterCard');
+  const button=(nodes,text)=>nodes.find(n=>n.tag==='Btn'&&n.children.includes(text));
+  let nodes=render();
+  assert.equal(rows(nodes).length,10);
+  nodes.find(n=>n.props?.['aria-label']==='入陣名冊第 3 頁').props.onClick();
+  nodes=render();assert.equal(rows(nodes).length,6);
+  assert.equal(scrolled,refs[0]);
+  assert.match(nodes.find(n=>n.props?.ref===refs[0]).props.className,/event-roster-heading/);
+  search(nodes).props.onChange({target:{value:'  NEEDLE  '}});
+  nodes=render();assert.equal(values[1],1);assert.deepEqual(rows(nodes).map(n=>n.props.r.nickname),['Needle道友']);
+  assert.ok(nodes.some(n=>n.tag==='button'&&n.children.includes('全部 1')));
+  button(nodes,'生成傳訊符').props.onClick();
+  assert.equal(modal.type,'line');assert.ok(modal.text.includes('道友0'));assert.ok(modal.text.includes('Needle道友'));
+  nodes.find(n=>n.tag==='button'&&n.children.includes('入陣 0')).props.onClick();
+  nodes=render();assert.equal(rows(nodes).length,0);assert.equal(nodes.find(n=>n.tag==='Empty').props.title,'找不到相符的道友');
+  nodes.find(n=>n.tag==='button'&&n.children.includes('候補 1')).props.onClick();
+  nodes=render();assert.equal(rows(nodes).length,1);
+  nodes.find(n=>n.props?.ariaLabel==='清除名單搜尋').props.onClick();
+  nodes=render();assert.equal(search(nodes).props.value,'');assert.equal(rows(nodes).length,1);
+  nodes.find(n=>n.tag==='button'&&n.children.includes('全部 26')).props.onClick();
+  nodes=render();assert.equal(rows(nodes).length,10);
+  search(nodes).props.onChange({target:{value:'不存在'}});nodes=render();assert.equal(rows(nodes).length,0);
+  button(nodes,'地點').props.onClick();assert.equal(scrolled,refs[1]);
+  button(nodes,'門規').props.onClick();assert.equal(scrolled,refs[2]);
+  button(nodes,'名單').props.onClick();assert.equal(scrolled,refs[0]);
 });

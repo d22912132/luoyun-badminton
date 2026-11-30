@@ -459,6 +459,10 @@
   .event-roster-heading { margin-top:24px; margin-bottom:12px; }
   .event-roster-actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
   .event-roster-hint { margin-bottom:14px; }
+  .event-section-links { display:flex; gap:8px; margin-bottom:16px; }
+  .event-section-links .btn { flex:1; min-height:44px; }
+  .roster-search { position:relative; margin-bottom:12px; }
+  .roster-search input::-webkit-search-cancel-button { -webkit-appearance:none; }
   .event-calendar-section { margin-top:24px; }
   .event-info-grid>div{min-width:0}
   .info-value{overflow-wrap:anywhere}
@@ -514,7 +518,7 @@
     .event-card-header,.event-summary-heading{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;width:100%}
     .event-card-copy,.event-summary-copy{display:contents}
     .event-card-title-group{min-width:0}
-    .event-card .event-title{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;width:100%}
+    .event-card .event-title{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;text-wrap:balance;width:100%}
     .event-card-meta,.event-summary-meta{grid-column:1/-1;margin-top:0}
     .meta-venue{flex-basis:100%;align-items:flex-start}
     .meta-venue>span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;min-width:0}
@@ -2750,8 +2754,8 @@
                 }()),
               E(Btn, { variant: 'ghost', size: 'sm', icon: 'LogOut', onClick: p.logout }, '離殿'))
             : E(Btn, { variant: 'primary', size: 'sm', icon: 'Shield', onClick: function () { p.setModal({ type: 'login' }); } }, '入殿'))),
-      D('scroll-x mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3 sm:px-6',
-        tabs.filter(function (t) { return p.isAdmin || t.k === 'events'; }).map(function (t) {
+      p.isAdmin ? D('scroll-x mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3 sm:px-6',
+        tabs.map(function (t) {
           var active = p.tab === t.k && !p.openEvent;
           return E('button', {
             key: t.k,
@@ -2771,7 +2775,7 @@
               boxShadow: 'inset 0 1px 0 rgba(255,255,255,.12)'
             } : { border: '1px solid transparent' }
           }, E(Icon, { name: t.icon, size: 14 }), t.label);
-        })));
+        })) : null);
   }
 
   function ReadOnlyHint() {
@@ -2783,12 +2787,15 @@
   /* ---------------- members ---------------- */
   function scrollListBelowHeader(target) {
     requestAnimationFrame(function () {
-      if (!target.current) return;
-      var header = document.querySelector('.site-header');
-      var offset = (header ? header.getBoundingClientRect().height : 0) + 12;
-      var top = Math.max(0, window.scrollY + target.current.getBoundingClientRect().top - offset);
-      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      window.scrollTo({ top: top, behavior: reduced ? 'auto' : 'smooth' });
+      // 等名單換頁與瀏覽器版面定位完成，再量測捲動位置。
+      requestAnimationFrame(function () {
+        if (!target.current) return;
+        var header = document.querySelector('.site-header');
+        var offset = (header ? header.getBoundingClientRect().height : 0) + 12;
+        var top = Math.max(0, window.scrollY + target.current.getBoundingClientRect().top - offset);
+        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollTo({ top: top, behavior: reduced ? 'auto' : 'smooth' });
+      });
     });
   }
 
@@ -3253,7 +3260,9 @@
     var ev = p.ev;
     var filterState = useState('all'), rosterFilter = filterState[0], setRosterFilter = filterState[1];
     var pageState = useState(1), rosterPage = pageState[0], setRosterPage = pageState[1];
+    var queryState = useState(''), rosterQuery = queryState[0], setRosterQuery = queryState[1];
     var rosterListTop = useRef(null);
+    var locationTop = useRef(null), rulesTop = useRef(null);
     var roster = resolveRoster(ev.roster, p.members);
     var cap = capacityOf(ev.courts);
     var going = roster.filter(function (r) { return r.status === 'going'; });
@@ -3318,7 +3327,9 @@
 
     /* 名單顯示一律男先女後；寫回資料庫時仍用原陣列，順序不受影響 */
     var view = byGender(roster);
-    var filteredView = rosterFilter === 'all' ? view : view.filter(function (r) { return r.status === rosterFilter; });
+    var searchTerm = rosterQuery.trim().toLowerCase();
+    var searchView = view.filter(function (r) { return (r.nickname || '').toLowerCase().indexOf(searchTerm) >= 0; });
+    var filteredView = rosterFilter === 'all' ? searchView : searchView.filter(function (r) { return r.status === rosterFilter; });
     var rosterPageSize = 10, rosterPageCount = Math.max(1, Math.ceil(filteredView.length / rosterPageSize));
     var activeRosterPage = Math.min(rosterPage, rosterPageCount), rosterStart = (activeRosterPage - 1) * rosterPageSize;
     var rosterRows = filteredView.slice(rosterStart, rosterStart + rosterPageSize);
@@ -3361,6 +3372,11 @@
               }
             }, '撤除')) : null)),
 
+      D('event-section-links', { role:'navigation', 'aria-label':'活動段落捷徑' },
+        E(Btn, { variant:'ghost', size:'sm', icon:'Users', onClick:function () { scrollListBelowHeader(rosterListTop); } }, '名單'),
+        E(Btn, { variant:'ghost', size:'sm', icon:'MapPin', onClick:function () { scrollListBelowHeader(locationTop); } }, '地點'),
+        E(Btn, { variant:'ghost', size:'sm', icon:'ScrollText', onClick:function () { scrollListBelowHeader(rulesTop); } }, '門規')),
+
       /* 主卡：Double-bezel 外殼 + 內核，真磨砂只用在這一張 */
       D('bezel feature-frame',
         D('event-summary core glass overflow-hidden p-6 sm:p-8',
@@ -3394,7 +3410,7 @@
             E(Icon, { name:'TriangleAlert', size:14, className:'shrink-0' }),
             '入陣人數超出場地上限，請改列候補或加開場地') : null)),
 
-      D('event-roster-heading flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hair)] pb-3',
+      D('event-roster-heading flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hair)] pb-3', { ref: rosterListTop },
         E('h3', { className: 'disp type-section font-semibold ' + T1 },
           E(Icon, { name: 'Users', size: 14, className: 'mr-1.5 inline' }), '出陣名單 (' + roster.length + ')')
       ),
@@ -3414,8 +3430,14 @@
                 onClick: function () { p.setModal({ type: 'line', text: lineText() }); }
               }, '生成傳訊符')) : E('p', { className:'event-roster-hint type-meta ' + T3 }, '觀禮模式・入殿後可維護名單。'),
 
-            roster.length ? D('roster-filter mb-3 flex flex-wrap items-center justify-between gap-3', { ref: rosterListTop },
-              D('flex flex-wrap gap-1.5', [['all', '全部', roster.length], ['going', '入陣', going.length], ['maybe', '觀望', maybe.length], ['wait', '候補', wait.length]].map(function (x) {
+            roster.length ? D('roster-search',
+              D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name:'Search', size:15 })),
+              E('input', { type:'search', value:rosterQuery, 'aria-label':'搜尋活動名單暱稱', placeholder:'搜尋名單暱稱…', autoComplete:'off', enterKeyHint:'search', className:INPUT + ' pl-11 pr-12',
+                onChange:function (e) { setRosterQuery(e.target.value); setRosterPage(1); } }),
+              rosterQuery ? D('absolute right-1 top-1/2 -translate-y-1/2', E(Btn, { variant:'ghost', size:'icon', icon:'X', ariaLabel:'清除名單搜尋', onClick:function () { setRosterQuery(''); setRosterPage(1); } })) : null) : null,
+
+            roster.length ? D('roster-filter mb-3 flex flex-wrap items-center justify-between gap-3',
+              D('flex flex-wrap gap-1.5', [['all', '全部', searchView.length], ['going', '入陣', searchView.filter(function (r) { return r.status === 'going'; }).length], ['maybe', '觀望', searchView.filter(function (r) { return r.status === 'maybe'; }).length], ['wait', '候補', searchView.filter(function (r) { return r.status === 'wait'; }).length]].map(function (x) {
                 var on = rosterFilter === x[0], meta = x[0] === 'all' ? null : statusMeta(x[0]);
                 return E('button', { key: x[0], type: 'button', 'aria-pressed': on,
                   onClick: function () { chooseRosterFilter(x[0]); },
@@ -3423,7 +3445,7 @@
                   style: on ? (meta ? meta.seg : { background:'linear-gradient(180deg,rgba(155,195,174,.20),rgba(155,195,174,.06))', border:'1px solid rgba(155,195,174,.28)' }) : { border:'1px solid transparent' }
                 }, x[1] + ' ' + x[2]);
               })),
-              S('num type-meta ' + T3, filteredView.length ? '顯示 ' + (rosterStart + 1) + '–' + Math.min(rosterStart + rosterPageSize, filteredView.length) + '／' + filteredView.length + ' 人' : '此狀態尚無人')) : null,
+              S('num type-meta ' + T3, { 'aria-live':'polite', role:'status' }, filteredView.length ? '顯示 ' + (rosterStart + 1) + '–' + Math.min(rosterStart + rosterPageSize, filteredView.length) + '／' + filteredView.length + ' 人' + (searchTerm ? '（搜尋結果）' : '') : '沒有符合條件的人')) : null,
 
             roster.length === 0
               ? E(Empty, {
@@ -3442,11 +3464,11 @@
                       return E('button', { key: n, type: 'button', 'aria-label': '入陣名冊第 ' + n + ' 頁', 'aria-current': on ? 'page' : undefined, onClick: function () { moveRosterPage(n); }, className: 'btn flex h-9 min-w-9 items-center justify-center rounded-xl px-2 type-meta font-medium ' + (on ? JADE : T3), style: on ? { background: 'rgba(155,195,174,.12)', border: '1px solid rgba(155,195,174,.25)' } : { border: '1px solid transparent' } }, String(n));
                     })),
                     E(Btn, { variant: 'ghost', size: 'sm', icon: 'ChevronRight', ariaLabel: '下一頁', disabled: activeRosterPage >= rosterPageCount, onClick: function () { moveRosterPage(activeRosterPage + 1); } }, S('pager-label', '下一頁'))) : null
-                ) : E(Empty, { icon: 'FilterX', title: '這個狀態目前無人', hint: '切換其他狀態，或由右側下拉選單調整出席狀態。' }))),
+                ) : E(Empty, { icon: 'FilterX', title: searchTerm ? '找不到相符的道友' : '這個狀態目前無人', hint: '換個暱稱搜尋，或切換其他出席狀態。' }))),
 
       /* 地點資訊 + 門規 */
       D('event-info-grid mt-4 grid items-start gap-3.5 md:grid-cols-2',
-        D(SOFT_CARD + ' p-5',
+        D(SOFT_CARD + ' p-5', { ref:locationTop },
           D('mb-4 flex items-center gap-2.5',
             E(Icon, { name: 'MapPin', size: 14, className: JADE }),
             E('h3', { className: 'disp type-section font-semibold ' + T1 }, '地點資訊')),
@@ -3479,7 +3501,7 @@
                     S('min-w-0 break-words', t));
                 })))
             : null),
-        D(SOFT_CARD + ' p-5',
+        D(SOFT_CARD + ' p-5', { ref:rulesTop },
           D('mb-3 flex items-center gap-2.5',
             E(Icon, { name: 'ClipboardList', size: 14, className: GOLD }),
             E('h3', { className: 'disp type-section font-semibold ' + T1 }, '門規')),
