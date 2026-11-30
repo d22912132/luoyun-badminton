@@ -208,6 +208,25 @@
   .card-panel{border-radius:var(--radius-card)}
   .member-card{min-width:0}
 
+  /* 次要資訊用分隔線分組，玉質外框只留在整組名單與主要卡片。 */
+  .record-list{display:grid;gap:0;background:linear-gradient(180deg,var(--surface-start),var(--surface-end));border:1px solid var(--hair);border-radius:var(--radius-card)}
+  .record-list>.surface{border:0;border-radius:0;background:transparent;box-shadow:none!important;transform:none}
+  .record-list>.surface+.surface{border-top:1px solid var(--hair)}
+  .record-list>.surface:hover{background:var(--inset-start)}
+  .record-list>.surface:first-child{border-radius:var(--radius-card) var(--radius-card) 0 0}
+  .record-list>.surface:last-child{border-radius:0 0 var(--radius-card) var(--radius-card)}
+  .record-list>.surface:only-child{border-radius:var(--radius-card)}
+  .event-stats{border-top:1px solid var(--hair);padding-top:14px;column-gap:0}
+  .event-stat{padding:0 8px;min-width:0}
+  .event-stat:first-child{padding-left:0}
+  .event-stat+.event-stat{border-left:1px solid var(--hair)}
+  .roster-filter{padding:4px 0}
+  .filter-tab[aria-pressed="false"]{border-color:transparent!important;background-color:transparent!important;box-shadow:none}
+  .filter-tab[aria-pressed="false"]:hover{background-color:var(--inset-end)!important}
+  .info-row-icon{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:24px;height:28px}
+  .qr-mode-hint{display:flex;align-items:flex-start;justify-content:center;gap:6px}
+  .qr-mode-hint svg{margin-top:2px}
+
   /* 金玉雙框只留給活動摘要，其餘內容使用同一層卡片。 */
   .bezel{
     padding:0; border-radius:var(--radius-card);
@@ -413,8 +432,7 @@
   .rule .glyph{
     width:26px; height:26px; border-radius:9px; display:flex; align-items:center; justify-content:center;
     font-size:12px; line-height:1;
-    background:linear-gradient(180deg, rgba(228,235,232,.06), rgba(228,235,232,.02));
-    border:1px solid var(--hair); box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+    color:var(--jade-300);
   }
 
   /* ---------- 按鈕物理感與靈氣波紋微動態 (Auric Ripple) ---------- */
@@ -505,7 +523,7 @@
     .venue-actions{grid-column:2/-1;justify-content:flex-end;gap:8px}
     .venue-name,.venue-address{overflow-wrap:anywhere}
   }
-  @media(max-width:359px){.event-card .inlay svg{display:none}}
+  @media(max-width:359px){.event-stats svg{display:none}}
   .btn:active:not(:disabled){ transform:scale(.975); }
   .btn:not(.qi)::after, .theme-toggle::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
@@ -1052,7 +1070,7 @@
     return E.apply(null, ['span', Object.assign({}, extra, { className: cls })].concat(k));
   }
 
-  /* ---------------- icons：stroke 1.25，取極細精準線條 ---------------- */
+  /* ---------------- icons：Lucide 統一 1.5px 線條 ---------------- */
   function Icon(props) {
     var set = (window.lucide && window.lucide.icons) || {};
     var n = set[props.name];
@@ -1067,7 +1085,7 @@
     });
     return E('svg', {
       width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
-      stroke: 'currentColor', 'stroke-width': props.stroke || 1.25,
+      stroke: 'currentColor', 'stroke-width': props.stroke || 1.5,
       'stroke-linecap': 'round', 'stroke-linejoin': 'round',
       className: (props.className || '') + ' shrink-0', 'aria-hidden': 'true'
     }, children);
@@ -1137,17 +1155,17 @@
   /* 每個狀態帶一組玉石色（seg 選中時用 CSS 變數注入） */
   var STATUSES = [
     {
-      k: 'going', label: '已入陣', plain: '確認參加', short: '入陣', emoji: '✅', glyph: '入',
+      k: 'going', label: '已入陣', plain: '確認參加', short: '入陣', icon: 'Check', glyph: '入',
       tone: JADE, hex: '155,195,174',
       seg: { '--tone': 'var(--jade-100)', '--tone-hi': 'rgba(155,195,174,.22)', '--tone-lo': 'rgba(155,195,174,.07)', '--tone-br': 'rgba(155,195,174,.30)', '--tone-gl': 'rgba(155,195,174,.6)' }
     },
     {
-      k: 'maybe', label: '觀望中', plain: '不確定', short: '觀望', emoji: '❓', glyph: '望',
+      k: 'maybe', label: '觀望中', plain: '不確定', short: '觀望', icon: 'CircleHelp', glyph: '望',
       tone: GOLD, hex: '201,169,97',
       seg: { '--tone': 'var(--gold)', '--tone-hi': 'rgba(201,169,97,.24)', '--tone-lo': 'rgba(201,169,97,.07)', '--tone-br': 'rgba(201,169,97,.34)', '--tone-gl': 'rgba(201,169,97,.6)' }
     },
     {
-      k: 'wait', label: '候補', plain: '候補', short: '候補', emoji: '⏳', glyph: '候',
+      k: 'wait', label: '候補', plain: '候補', short: '候補', icon: 'Hourglass', glyph: '候',
       tone: 'text-[var(--amethyst)]', hex: '158,143,192',
       seg: { '--tone': 'var(--amethyst)', '--tone-hi': 'rgba(158,143,192,.24)', '--tone-lo': 'rgba(158,143,192,.07)', '--tone-br': 'rgba(158,143,192,.34)', '--tone-gl': 'rgba(158,143,192,.6)' }
     }
@@ -1728,7 +1746,7 @@
       p.icon ? E(Icon, { name: p.icon, size: p.size === 'xs' ? 11 : (p.size === 'sm' ? 13 : 15), stroke: 1.5 }) : null,
       busy && p.variant === 'primary' ? '處理中…' : p.children,
       /* button-in-button：主要行動的尾端圖示包在自己的圓形裡 */
-      p.nub ? D('nub', E(Icon, { name: p.nub, size: 12, stroke: 1.6 })) : null);
+      p.nub ? D('nub', E(Icon, { name: p.nub, size: 12, stroke: 1.5 })) : null);
   }
 
   var INPUT = 'form-control w-full rounded-2xl px-4 py-3 outline-none transition duration-500 [transition-timing-function:var(--ease)]';
@@ -1906,7 +1924,7 @@
 
   function InfoRow(p) {
     return D('flex items-start gap-3',
-      D('flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] inlay ' + T3, E(Icon, { name: p.icon, size: 14 })),
+      D('info-row-icon ' + T3, E(Icon, { name: p.icon, size: 16 })),
       D('min-w-0 pt-0.5',
         E('p', { className: 'type-caption tracking-wide ' + T3 }, p.label),
         E('p', { className: 'info-value mt-1 type-body font-medium leading-snug ' + T1 }, p.value)));
@@ -1914,14 +1932,15 @@
 
   /* 門規列：符號 / 標題 / 內文 三層 */
   function RuleRows(p) {
+    var icons = { '🚫':'Ban', '🏸':'RefreshCw', '🔄':'Repeat2', '⏰':'Clock', '👟':'Footprints', '🗑️':'Trash2' };
     return D('',
       p.rules.map(function (raw, i) {
         var r = parseRule(raw);
         return D('rule', { key: i },
-          D('glyph', r.glyph || S('disp type-caption ' + T3, String(i + 1))),
+          D('glyph', r.glyph ? E(Icon, { name: icons[r.glyph] || 'Info', size:16 }) : S('disp type-caption ' + T3, String(i + 1))),
           D('min-w-0',
             r.title ? E('p', { className: 'disp type-body font-semibold leading-snug ' + T1 }, r.title) : null,
-            E('p', { className: 'type-body leading-relaxed ' + (r.title ? 'mt-1 ' : '') + T2, style: { textWrap: 'pretty' } }, r.body)));
+            E('p', { className: 'type-body leading-relaxed ' + (r.title ? 'mt-1 ' : '') + T2, style: { textWrap: 'pretty' } }, r.body.replace(/\s*🙏/g, ''))));
       }));
   }
 
@@ -2822,7 +2841,7 @@
           onClick: function () { if (p.needAdmin()) p.setModal({ type: 'member', row: null }); }
         }, '收錄弟子')
       }),
-      D('surface rounded-2xl p-4 flex flex-col gap-3.5',
+      D('flex flex-col gap-3.5',
         D('relative',
           D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name: 'Search', size: 15 })),
           E('input', {
@@ -2849,10 +2868,10 @@
           D('mb-3 flex items-center justify-between gap-3 px-1',
             S('num type-caption ' + T3, '顯示 ' + (startAt + 1) + '–' + Math.min(startAt + pageSize, rows.length) + '／' + rows.length + ' 人'),
             pageCount > 1 ? S('type-caption ' + T3, '第 ' + activePage + '／' + pageCount + ' 頁') : null),
-          D('grid gap-2.5', pageRows.map(function (m, idx) {
+          D('record-list grid gap-2.5', pageRows.map(function (m, idx) {
             return E(MemberCard, { key: m.id, m: m, idx: startAt + idx, p: p });
           })),
-          pageCount > 1 ? D('pagination mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl inlay px-3 py-2.5 sm:px-4',
+          pageCount > 1 ? D('pagination mt-4 flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 sm:px-4',
             E(Btn, { variant: 'ghost', size: 'sm', icon: 'ChevronLeft', ariaLabel: '上一頁', disabled: activePage <= 1, onClick: function () { moveMemberPage(activePage - 1); } }, S('pager-label', '上一頁')),
             D('flex items-center gap-1', Array.from({ length: pageCount }, function (_, i) {
               var n = i + 1, on = n === activePage;
@@ -3199,9 +3218,9 @@
             name: 'ChevronRight', size: 18,
             className: T3 + ' transition-transform duration-500 [transition-timing-function:var(--ease)] group-hover:translate-x-1 group-hover:text-[var(--jade-300)]'
           }))),
-      D('mt-4 grid grid-cols-4 gap-2',
+      D('event-stats mt-4 grid grid-cols-4 gap-2',
         [['Check', '入陣', going, JADE], ['CircleHelp', '觀望', maybe, GOLD], ['Hourglass', '候補', wait, 'text-[var(--amethyst)]'], ['Gauge', '尚餘', Math.max(0, cap - going), T1]].map(function (x) {
-          return D('rounded-xl inlay px-2.5 py-2.5', { key: x[1] },
+          return D('event-stat', { key: x[1] },
             D('flex items-center gap-1.5 ' + T3, E(Icon, { name: x[0], size: 12 }), S('type-caption', x[1])),
             S('disp num mt-1.5 block text-[20px] font-semibold ' + x[3], String(x[2])));
         })),
@@ -3395,7 +3414,7 @@
                 onClick: function () { p.setModal({ type: 'line', text: lineText() }); }
               }, '生成傳訊符')) : E('p', { className:'event-roster-hint type-meta ' + T3 }, '觀禮模式・入殿後可維護名單。'),
 
-            roster.length ? D('mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl inlay px-3 py-2.5 sm:px-4', { ref: rosterListTop },
+            roster.length ? D('roster-filter mb-3 flex flex-wrap items-center justify-between gap-3', { ref: rosterListTop },
               D('flex flex-wrap gap-1.5', [['all', '全部', roster.length], ['going', '入陣', going.length], ['maybe', '觀望', maybe.length], ['wait', '候補', wait.length]].map(function (x) {
                 var on = rosterFilter === x[0], meta = x[0] === 'all' ? null : statusMeta(x[0]);
                 return E('button', { key: x[0], type: 'button', 'aria-pressed': on,
@@ -3413,10 +3432,10 @@
               })
               : D('',
                 filteredView.length ? D('',
-                  D('grid gap-2.5', rosterRows.map(function (r, idx) {
+                  D('record-list grid gap-2.5', rosterRows.map(function (r, idx) {
                     return E(RosterCard, { key: r.rid || r.nickname + '-' + (rosterStart + idx), r: r, idx: rosterStart + idx, editable: p.isAdmin, setStatus: setStatus, removeRow: removeRow, admins: p.admins });
                   })),
-                  rosterPageCount > 1 ? D('pagination mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl inlay px-3 py-2.5 sm:px-4',
+                  rosterPageCount > 1 ? D('pagination mt-4 flex flex-wrap items-center justify-between gap-3 px-3 py-2.5 sm:px-4',
                     E(Btn, { variant: 'ghost', size: 'sm', icon: 'ChevronLeft', ariaLabel: '上一頁', disabled: activeRosterPage <= 1, onClick: function () { moveRosterPage(activeRosterPage - 1); } }, S('pager-label', '上一頁')),
                     D('flex items-center gap-1', Array.from({ length: rosterPageCount }, function (_, i) {
                       var n = i + 1, on = n === activeRosterPage;
@@ -3471,12 +3490,11 @@
   function StatusBadge(p) {
     var meta = statusMeta(p.status);
     return E('span', {
-      className: 'inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-2.5 type-meta font-semibold tracking-wide',
+      className: 'status-badge inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-2.5 type-meta font-semibold tracking-wide',
       style: Object.assign({}, meta.seg, {
-        color: 'var(--tone)', background: 'linear-gradient(180deg,var(--tone-hi),var(--tone-lo))',
-        border: '1px solid var(--tone-br)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,.12)'
+        color: 'var(--tone)', background: 'linear-gradient(180deg,var(--tone-hi),var(--tone-lo))'
       })
-    }, E('span', { className: 'h-1.5 w-1.5 rounded-full', style: { background: 'var(--tone)' } }), meta.short);
+    }, E(Icon, { name:meta.icon, size:13 }), meta.short);
   }
 
   function RosterStatusSwitch(p) {
@@ -5421,7 +5439,7 @@
           E(SwordQrSeal, { src: qrData, bright: fullBright, alt: '門禁QRCode' }),
           D('mt-2 text-center',
             E('strong', { className: 'disp block text-sm ' + (fullBright ? 'text-black' : T1) }, '門禁QRCode'),
-            E('span', { className: 'mt-0.5 block text-xs ' + (fullBright ? 'text-gray-700' : T3) }, '(日期：' + (qrDate || '依活動日期') + ')'), E('span', { className: 'mt-1 block text-[11px] font-medium ' + (fullBright ? 'text-amber-700' : 'text-[var(--gold)] opacity-85') }, fullBright ? '✦ 已開啟白底高對比模式（點擊條碼可還原）' : '💡 掃描不順？點擊條碼圖切換「白底高對比」模式'))
+            E('span', { className: 'mt-0.5 block text-xs ' + (fullBright ? 'text-gray-700' : T3) }, '(日期：' + (qrDate || '依活動日期') + ')'), E('span', { className: 'qr-mode-hint mt-1 text-[11px] font-medium ' + (fullBright ? 'text-amber-700' : 'text-[var(--gold)] opacity-85') }, E(Icon, { name: fullBright ? 'Check' : 'Lightbulb', size:14 }), fullBright ? '已開啟白底高對比模式（點擊條碼可還原）' : '掃描不順？點擊條碼圖切換「白底高對比」模式'))
         ) : D('flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--hair-2)] p-10 text-center',
           E(Icon, { name: 'QrCode', size: 48, className: 'text-[var(--mist-3)] mb-3 opacity-60' }),
           E('p', { className: 'disp font-semibold ' + T1 }, '目前沒有可用的門禁碼'),
@@ -5979,7 +5997,7 @@
           key: x.k, 'data-on': on ? '1' : '0', style: on ? x.seg : null,
           onClick: function () { props.onPick(x.k); },
           className: 'px-3'
-        }, x.emoji + ' ' + x.short);
+        }, E(Icon, { name:x.icon, size:14, className:'mr-1 inline-block align-middle' }), x.short);
       }));
   }
 
@@ -6359,7 +6377,7 @@
                 style: on
                   ? { background: 'linear-gradient(180deg,#A8CFBA,#6E9E88)', color: '#08120E', border: '1px solid rgba(155,195,174,.5)' }
                   : { border: '1px solid var(--hair-2)' }
-              }, on ? E(Icon, { name: 'Check', size: 12, stroke: 2 }) : null),
+              }, on ? E(Icon, { name: 'Check', size: 12, stroke: 1.5 }) : null),
               S('disp min-w-0 flex-1 truncate text-[14.5px] font-semibold ' + T1, m.nickname),
               E(GenderTag, { g: m.gender }),
               E(LevelBadge, { level: m.level }));
@@ -6405,7 +6423,7 @@
             style: f.addToDb
               ? { background: 'linear-gradient(180deg,#A8CFBA,#6E9E88)', color: '#08120E' }
               : { border: '1px solid var(--hair-2)' }
-          }, f.addToDb ? E(Icon, { name: 'Check', size: 12, stroke: 2 }) : null),
+          }, f.addToDb ? E(Icon, { name: 'Check', size: 12, stroke: 1.5 }) : null),
           D('', E('p', { className: 'text-[13px] font-medium ' + T1 }, '同時收錄進弟子名冊'),
             E('p', { className: 'mt-1 text-[11.5px] ' + T3 }, '之後開壇可以直接點將')))));
   }
@@ -6504,7 +6522,7 @@
             style: f.superAdmin
               ? { background: 'linear-gradient(180deg,#E0CB94,#C9A961)', color: '#12100A' }
               : { border: '1px solid var(--hair-2)' }
-          }, f.superAdmin ? E(Icon, { name: 'Check', size: 12, stroke: 2 }) : null),
+          }, f.superAdmin ? E(Icon, { name: 'Check', size: 12, stroke: 1.5 }) : null),
           D('', E('p', { className: 'text-[13px] font-medium ' + T1 }, '授予掌門之權'),
             E('p', { className: 'mt-1 text-[11.5px] ' + T3 }, '可冊封、更新、革除長老與變更他人口令')))));
   }
@@ -6540,7 +6558,7 @@
       D('flex flex-col gap-4',
         D('rounded-[18px] inlay p-4',
           D('flex items-center justify-between gap-2 mb-2',
-            S('text-[11px] font-semibold tracking-wider ' + GOLD, '✦ 宗門玉牌即時預覽'),
+            S('inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider ' + GOLD, E(Icon, { name:'Sparkles', size:13 }), '宗門玉牌即時預覽'),
             D('flex items-center gap-2',
               E(Btn, {
                 variant: 'ghost', size: 'sm', icon: 'IdCard',

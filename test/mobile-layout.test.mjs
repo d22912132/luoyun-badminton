@@ -97,3 +97,33 @@ test('精簡名單不顯示空白備註，並保留公開狀態及管理操作',
     }
   }
 });
+
+test('門規使用統一圖示且保留原始傳訊符文字，純文字門規仍可閱讀',()=>{
+  const E=(tag,props,...children)=>({tag,props,children});
+  const ctx=vm.createContext({E,D:(className,...children)=>E('div',{className},...children),S:(className,...children)=>E('span',{className},...children),Icon:'Icon',T1:'primary',T2:'body',T3:'muted'});
+  vm.runInContext(html.slice(html.indexOf('  function rulesOf('),html.indexOf('  async function copyText(')),ctx);
+  vm.runInContext(html.slice(html.indexOf('  function RuleRows('),html.indexOf('  function useFormGuard(')),ctx);
+  const original=Array.from(ctx.rulesOf());const nodes=flatten(ctx.RuleRows({rules:original}));
+  assert.deepEqual(nodes.filter(n=>n.tag==='Icon').map(n=>n.props.name),['Ban','Ban','Ban','RefreshCw','Repeat2','Clock','Footprints','Trash2']);
+  const text=nodes.flatMap(n=>n.children??[]).filter(n=>typeof n==='string');
+  assert.ok(text.includes('禁止遲到'));assert.ok(text.some(t=>t.includes('一顆舊球換一顆新球')));
+  assert.equal(text.some(t=>/\p{Extended_Pictographic}/u.test(t)),false);
+  assert.deepEqual(Array.from(ctx.rulesOf()),original);assert.ok(original.some(t=>t.includes('🙏')));
+  const plain=flatten(ctx.RuleRows({rules:['自訂提醒內容']}));assert.ok(plain.some(n=>n.children?.includes('自訂提醒內容')));
+});
+
+test('狀態徽記與表單選項使用相同圖示，選擇仍對應原有狀態值',()=>{
+  const E=(tag,props,...children)=>({tag,props,children});let picked;
+  const ctx=vm.createContext({E,D:(className,...children)=>E('div',{className},...children),Icon:'Icon',JADE:'jade',GOLD:'gold'});
+  vm.runInContext(html.slice(html.indexOf('  var STATUSES ='),html.indexOf('  /* 程度 1–10')),ctx);
+  vm.runInContext(html.slice(html.indexOf('  function StatusBadge('),html.indexOf('  function RosterStatusSwitch(')),ctx);
+  vm.runInContext(html.slice(html.indexOf('  function StatusPick('),html.indexOf('  function MemberModal(')),ctx);
+  const nodes=flatten(ctx.StatusPick({value:'maybe',onPick:value=>picked=value}));
+  const icons=nodes.filter(n=>n.tag==='Icon').map(n=>n.props.name);assert.deepEqual(icons,['Check','CircleHelp','Hourglass']);
+  const buttons=nodes.filter(n=>n.tag==='button');
+  for(const [i,key] of ['going','maybe','wait'].entries()){
+    buttons[i].props.onClick();assert.equal(picked,key);
+    assert.equal(flatten(ctx.StatusBadge({status:key})).find(n=>n.tag==='Icon').props.name,icons[i]);
+  }
+  assert.equal(flatten(ctx.StatusBadge({status:'legacy'})).find(n=>n.tag==='Icon').props.name,'Check');
+});
