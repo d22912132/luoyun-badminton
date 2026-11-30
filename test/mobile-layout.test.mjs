@@ -75,3 +75,25 @@ test('精簡摘要仍保留期限、觀望候補與超額警告，管理名單�
     if(isAdmin){nodes.find(n=>n.tag==='Btn'&&n.children.includes('自名冊點將')).props.onClick();assert.equal(opened.type,'pick');}
   }
 });
+
+test('精簡名單不顯示空白備註，並保留公開狀態及管理操作',()=>{
+  const E=(tag,props,...children)=>({tag,props,children});
+  const ctx=vm.createContext({E,D:(className,...children)=>E('div',{className},...children),S:(className,...children)=>E('span',{className},...children),
+    CARD:'card',CARD_HOVER:'hover',T1:'primary',T3:'muted',Avatar:'Avatar',GenderTag:'GenderTag',LevelBadge:'LevelBadge',StatusBadge:'StatusBadge',RosterStatusSwitch:'RosterStatusSwitch',Btn:'Btn'});
+  vm.runInContext(html.slice(html.indexOf('  function RosterCard('),html.indexOf('  /* ---------------- court tactics board')),ctx);
+  for(const editable of [false,true])for(const note of ['',undefined,'備註'.repeat(50)]){
+    let changed,removed;
+    const row={nickname:'超長道號與 EnglishNameWithoutSpaces',level:8,gender:'female',status:'wait',isMember:true,referrer:note};
+    const nodes=flatten(ctx.RosterCard({r:row,idx:9,editable,setStatus:(r,k)=>changed=[r,k],removeRow:r=>removed=r}));
+    const text=nodes.flatMap(n=>n.children??[]).filter(n=>typeof n==='string');
+    assert.equal(text.includes('—'),false);assert.equal(text.some(t=>t.startsWith('引薦人／備註：')),!!note);
+    if(note)assert.ok(text.includes('引薦人／備註：'+note));
+    assert.ok(text.includes(row.nickname));
+    if(editable){
+      nodes.find(n=>n.tag==='RosterStatusSwitch').props.onChange('going');assert.equal(changed[0],row);assert.equal(changed[1],'going');
+      nodes.find(n=>n.tag==='Btn').props.onClick();assert.equal(removed,row);
+    }else{
+      assert.equal(nodes.find(n=>n.tag==='StatusBadge').props.status,'wait');assert.equal(nodes.some(n=>n.tag==='Btn'||n.tag==='RosterStatusSwitch'),false);
+    }
+  }
+});

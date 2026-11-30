@@ -111,7 +111,7 @@
 
   *{ box-sizing:border-box }
   button:focus-visible,a:focus-visible{outline:2px solid var(--jade-300);outline-offset:3px}
-  @media(max-width:640px){button,a.btn{min-height:44px} input{font-size:16px!important}}
+  @media(max-width:640px){button,a.btn{min-height:44px;touch-action:manipulation} .btn,.theme-toggle,.roster-status-switch button{min-width:44px;min-height:44px} input{font-size:16px!important}}
   html,body{ background:var(--ink-0); }
   body{
     margin:0; color:var(--mist-2);
@@ -442,6 +442,8 @@
   .event-roster-actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
   .event-roster-hint { margin-bottom:14px; }
   .event-calendar-section { margin-top:24px; }
+  .event-info-grid>div{min-width:0}
+  .info-value{overflow-wrap:anywhere}
   .event-deadlines { display: grid; gap: 8px; margin-top: 16px; font-size: var(--type-meta); color: var(--mist-2); }
   .event-deadlines > div { display: flex; flex-wrap: wrap; gap: 4px 8px; }
   .event-deadlines time { white-space: nowrap; }
@@ -458,8 +460,12 @@
     .header-qr span { display: none; }
   }
   @media(max-width:639px){
-    .member-card{display:grid;grid-template-columns:20px 40px minmax(0,1fr);gap:12px}
+    .member-card{display:grid;grid-template-columns:16px 32px minmax(0,1fr);gap:6px 8px;padding:10px 12px}
+    .member-card>span:first-child{width:auto}
+    .member-card>span:nth-child(2){width:32px;height:32px;border-radius:11px}
+    .member-card .member-name{white-space:normal;overflow-wrap:anywhere}
     .member-actions{grid-column:2/-1;justify-content:flex-end}
+    .member-actions{gap:8px}
     .member-actions .btn{width:44px}
     .calendar-controls { width: 100%; justify-content: space-between; gap: 8px; }
     .calendar-actions { margin-left: auto; }
@@ -472,8 +478,32 @@
     .pagination{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}
     .pagination>.btn{width:44px;height:44px;padding:0;gap:0}
     .pagination .pager-label{display:none}
-    .pagination>div{justify-self:center;justify-content:flex-start;gap:2px;min-width:0;max-width:100%;overflow-x:auto}
-    .pagination>div>.btn{min-width:32px;width:32px;height:44px;padding:0;flex-shrink:0}
+    .pagination>div{justify-self:center;justify-content:center;flex-wrap:wrap;gap:4px;min-width:0;max-width:100%;overflow-x:visible}
+    .pagination>div>.btn{min-width:44px;width:44px;height:44px;padding:0;flex-shrink:0}
+  }
+  @media(max-width:639px){
+    .roster-card{display:grid;grid-template-columns:16px 32px minmax(0,1fr) auto;gap:6px 8px;align-items:center;padding:10px 12px}
+    .roster-card>.roster-index{width:auto;align-self:start;line-height:32px}
+    .roster-card>span:nth-child(2){width:32px;height:32px;border-radius:11px;align-self:start}
+    .roster-card .roster-copy{min-width:0}
+    .roster-card .roster-name{white-space:normal;overflow-wrap:anywhere}
+    .roster-card .roster-identity{gap:4px 6px}
+    .roster-card .roster-note{white-space:normal;overflow-wrap:anywhere;margin-top:4px}
+    .roster-card.is-readonly .roster-status-wrap{width:auto;margin:0;justify-content:flex-end}
+    .roster-card.is-readonly .roster-status-wrap>span{min-height:28px;padding:3px 7px;font-size:12px;gap:4px}
+    .roster-card.is-editable{grid-template-columns:16px 32px minmax(0,1fr)}
+    .roster-card.is-editable .roster-status-wrap{grid-column:2/-1;width:auto;margin:0;gap:8px}
+    .event-card-header,.event-summary-heading{display:grid;grid-template-columns:58px minmax(0,1fr);gap:12px;width:100%}
+    .event-card-copy,.event-summary-copy{display:contents}
+    .event-card-title-group{min-width:0}
+    .event-card .event-title{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;width:100%}
+    .event-card-meta,.event-summary-meta{grid-column:1/-1;margin-top:0}
+    .meta-venue{flex-basis:100%;align-items:flex-start}
+    .meta-venue>span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;min-width:0}
+    .meta-venue>svg{flex-shrink:0;margin-top:3px}
+    .venue-heading{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px}
+    .venue-actions{grid-column:2/-1;justify-content:flex-end;gap:8px}
+    .venue-name,.venue-address{overflow-wrap:anywhere}
   }
   @media(max-width:359px){.event-card .inlay svg{display:none}}
   .btn:active:not(:disabled){ transform:scale(.975); }
@@ -1879,7 +1909,7 @@
       D('flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] inlay ' + T3, E(Icon, { name: p.icon, size: 14 })),
       D('min-w-0 pt-0.5',
         E('p', { className: 'type-caption tracking-wide ' + T3 }, p.label),
-        E('p', { className: 'mt-1 type-body font-medium leading-snug ' + T1 }, p.value)));
+        E('p', { className: 'info-value mt-1 type-body font-medium leading-snug ' + T1 }, p.value)));
   }
 
   /* 門規列：符號 / 標題 / 內文 三層 */
@@ -2842,7 +2872,7 @@
       E(Avatar, { name: m.nickname, g: m.gender }),
       D('min-w-0 flex-1',
         D('flex flex-wrap items-center gap-x-2 gap-y-1.5',
-          S('disp truncate type-name font-semibold ' + T1, m.nickname),
+          S('member-name disp truncate type-name font-semibold ' + T1, m.nickname),
           E(GenderTag, { g: m.gender }),
           E(LevelBadge, { level: m.level }),
           function () {
@@ -3132,7 +3162,7 @@
   }
 
   function metaLine(icon, text) {
-    return D('inline-flex min-w-0 max-w-full items-center gap-1.5 type-meta text-[var(--mist-2)]',
+    return D((icon === 'MapPin' ? 'meta-venue ' : '') + 'inline-flex min-w-0 max-w-full items-center gap-1.5 type-meta text-[var(--mist-2)]',
       E(Icon, { name: icon, size: 13, className: 'text-[var(--mist-3)]' }), S('truncate', text));
   }
 
@@ -3151,14 +3181,14 @@
       onClick: function () { p.setOpenEventId(ev.id); },
       className: CARD + ' ' + CARD_HOVER + ' event-card group min-w-0 w-full p-5 text-left sm:p-6'
     },
-      D('flex items-start gap-4',
+      D('event-card-header flex items-start gap-4',
         E(DateSeal, { text: ev.dateText }),
-        D('min-w-0 flex-1',
-          D('flex flex-wrap items-center gap-2',
-            E('h3', { className: 'disp brush truncate text-[20px] font-bold leading-tight ' + T1 }, ev.title),
+        D('event-card-copy min-w-0 flex-1',
+          D('event-card-title-group flex flex-wrap items-center gap-2',
+            E('h3', { className: 'event-title disp brush truncate text-[20px] font-bold leading-tight ' + T1 }, ev.title),
             E('span', { className: 'tier ' + status.tone }, status.label),
             gateQrOf(ev, p.venues) ? E('span', { className: 'tier inline-flex items-center gap-1 text-[var(--gold)] border-[rgba(201,169,97,.3)] bg-[rgba(201,169,97,.08)]' }, E(Icon, { name: 'QrCode', size: 11 }), '門禁碼') : null),
-          D('mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5',
+          D('event-card-meta mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5',
             metaLine('Clock', ev.startTime + '–' + ev.endTime),
             metaLine('MapPin', ev.place),
             metaLine('DollarSign', '$' + ev.fee + ' / 人'),
@@ -3318,9 +3348,9 @@
           D('flex min-w-0 items-start',
             D('event-summary-heading flex min-w-0 items-start gap-4',
               E(DateSeal, { text: ev.dateText }),
-              D('min-w-0',
+              D('event-summary-copy min-w-0',
                 E('h2', { className: 'disp brush type-detail font-bold leading-tight ' + T1, style: { textWrap: 'balance' } }, ev.title),
-                D('mt-3 flex flex-wrap items-center gap-x-5 gap-y-2',
+                D('event-summary-meta mt-3 flex flex-wrap items-center gap-x-5 gap-y-2',
                   metaLine('Clock', ev.startTime + '–' + ev.endTime),
                   metaLine('MapPin', ev.place),
                   metaLine('DollarSign', '$' + ev.fee + ' / 人'),
@@ -3396,7 +3426,7 @@
                 ) : E(Empty, { icon: 'FilterX', title: '這個狀態目前無人', hint: '切換其他狀態，或由右側下拉選單調整出席狀態。' }))),
 
       /* 地點資訊 + 門規 */
-      D('mt-4 grid items-start gap-3.5 md:grid-cols-2',
+      D('event-info-grid mt-4 grid items-start gap-3.5 md:grid-cols-2',
         D(SOFT_CARD + ' p-5',
           D('mb-4 flex items-center gap-2.5',
             E(Icon, { name: 'MapPin', size: 14, className: JADE }),
@@ -3466,12 +3496,12 @@
   function RosterCard(props) {
     var r = props.r;
     var isHighRealm = Number(r.level) >= 5;
-    return D(CARD + ' ' + CARD_HOVER + (isHighRealm ? ' high-realm-card' : '') + ' flex flex-wrap items-center gap-x-3.5 gap-y-3 px-4 py-3.5',
-      S('num w-5 shrink-0 text-center type-caption ' + T3, String(props.idx + 1)),
+    return D(CARD + ' ' + CARD_HOVER + (isHighRealm ? ' high-realm-card' : '') + ' roster-card ' + (props.editable ? 'is-editable' : 'is-readonly') + ' flex flex-wrap items-center gap-x-3.5 gap-y-3 px-4 py-3.5',
+      S('roster-index num w-5 shrink-0 text-center type-caption ' + T3, String(props.idx + 1)),
       E(Avatar, { name: r.nickname, g: r.gender }),
-      D('min-w-0 flex-1 basis-[150px]',
-        D('flex flex-wrap items-center gap-x-2 gap-y-1.5',
-          S('disp truncate type-name font-semibold ' + T1, r.nickname),
+      D('roster-copy min-w-0 flex-1 basis-[150px]',
+        D('roster-identity flex flex-wrap items-center gap-x-2 gap-y-1.5',
+          S('roster-name disp truncate type-name font-semibold ' + T1, r.nickname),
           E(GenderTag, { g: r.gender }),
           E(LevelBadge, { level: r.level }),
           function () {
@@ -3483,8 +3513,8 @@
               ad.mood ? E('span', { className: 'tier', style: moodStyle(ad.mood) }, ad.mood) : null);
           }(),
           (r.isMember || r.memberId) ? null : E('span', { className: 'tier', style: { '--tc': 'var(--mist-3)', '--tb': 'rgba(228,235,232,.10)', '--th': 'rgba(228,235,232,.05)', '--tl': 'rgba(228,235,232,.015)' } }, '散修')),
-        E('p', { className: 'mt-1.5 truncate type-caption ' + T3 },
-          r.referrer ? '引薦人／備註：' + r.referrer : '—')),
+        r.referrer ? E('p', { className: 'roster-note mt-1.5 truncate type-caption ' + T3 },
+          '引薦人／備註：' + r.referrer) : null),
       D('roster-status-wrap ml-auto flex items-center gap-1.5',
         props.editable ? E(RosterStatusSwitch, { status: r.status, name: r.nickname, onChange: function (kk) { props.setStatus(r, kk); } }) : E(StatusBadge, { status: r.status }),
         props.editable ? E(Btn, { variant: 'ghost', size: 'icon', icon: 'X', ariaLabel: '移出陣列', onClick: function () { props.removeRow(r); } }) : null));
@@ -5413,10 +5443,10 @@
         var total = used.reduce(function (n, ev) { return n + (ev.roster || []).filter(function (r) { return r.status === 'going'; }).length; }, 0);
         var avg = used.length ? Math.round(total / used.length * 10) / 10 : 0;
         return D(CARD + ' p-5', { key: v.id },
-          D('flex items-start gap-3', E(Bubble, { name: 'MapPinned' }),
-            D('min-w-0 flex-1', E('h3', { className: 'disp text-[17px] font-semibold ' + T1 }, v.name),
-              E('p', { className: 'mt-1 text-[12px] ' + T3 }, v.address || '尚未填寫地址')),
-            D('flex gap-1',
+          D('venue-heading flex items-start gap-3', E(Bubble, { name: 'MapPinned' }),
+            D('min-w-0 flex-1', E('h3', { className: 'venue-name disp text-[17px] font-semibold ' + T1 }, v.name),
+              E('p', { className: 'venue-address mt-1 text-[12px] ' + T3 }, v.address || '尚未填寫地址')),
+            D('venue-actions flex gap-1',
               E(Btn, { variant: 'ghost', size: 'icon', icon: 'Pencil', ariaLabel: '編輯場館', onClick: function () { p.setModal({ type: 'venue', row: v }); } }),
               E(Btn, { variant: 'ghost', size: 'icon', icon: 'Trash2', ariaLabel: '移除場館', onClick: function () { p.setModal({ type: 'confirm', title: '移除場館', danger: true, ok: '移除', body: '移除「' + v.name + '」？既有活動仍會保留原地點文字。', run: function () { return p.removeVenue(v); } }); } }))),
           D('mt-4 grid grid-cols-3 gap-2',
