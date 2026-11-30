@@ -431,6 +431,17 @@
   .calendar-controls, .calendar-month, .calendar-actions { display: flex; align-items: center; gap: 6px; }
   .calendar-controls { flex-wrap: wrap; }
   .calendar-month, .calendar-actions { flex-shrink: 0; }
+  .event-attendance { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px 16px; margin-top:16px; padding-top:14px; border-top:1px solid var(--hair); }
+  .event-attendance-count { display:flex; align-items:baseline; flex-wrap:wrap; gap:8px; }
+  .event-attendance-count strong { font-size:24px; line-height:1.2; }
+  .event-attendance-meta { display:flex; flex-wrap:wrap; gap:6px 14px; }
+  .event-summary-progress { margin-top:12px; }
+  .event-summary-capacity { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; margin-top:8px; }
+  .event-summary-alert { margin-top:10px; }
+  .event-roster-heading { margin-top:24px; margin-bottom:12px; }
+  .event-roster-actions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .event-roster-hint { margin-bottom:14px; }
+  .event-calendar-section { margin-top:24px; }
   .event-deadlines { display: grid; gap: 8px; margin-top: 16px; font-size: var(--type-meta); color: var(--mist-2); }
   .event-deadlines > div { display: flex; flex-wrap: wrap; gap: 4px 8px; }
   .event-deadlines time { white-space: nowrap; }
@@ -452,6 +463,7 @@
     .member-actions .btn{width:44px}
     .calendar-controls { width: 100%; justify-content: space-between; gap: 8px; }
     .calendar-actions { margin-left: auto; }
+    .site-main { padding-top:24px; }
     .event-summary { padding: 18px; }
     .event-summary h2 { font-size: 24px; overflow-wrap: anywhere; }
     .event-summary-heading { gap: 12px; }
@@ -522,7 +534,7 @@
   .rise{animation:rise .32s var(--ease)}@keyframes rise{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}.toast-stack{position:fixed;right:max(1rem,env(safe-area-inset-right));top:max(1rem,env(safe-area-inset-top));z-index:60;display:grid;gap:.55rem;width:min(24rem,calc(100vw - 2rem));pointer-events:none}.toast-stack>*{pointer-events:auto}.skeleton{position:relative;overflow:hidden;background:rgba(228,235,232,.045)}.skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(228,235,232,.09),transparent);animation:skeleton-sheen 1.35s ease-in-out infinite}@keyframes skeleton-sheen{to{transform:translateX(100%)}}.login-shake{animation:login-shake .32s ease-in-out}@keyframes login-shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
   .scroll-unfurl{position:relative;isolation:isolate;animation:scroll-unfurl .42s var(--ease) both}
   .scroll-unfurl::before{content:"";position:absolute;z-index:3;left:0;top:-1px;width:42%;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--jade-300),var(--gold),transparent);filter:drop-shadow(0 0 7px rgba(155,195,174,.7));transform-origin:left;animation:meridian-reveal .48s var(--ease) both}.scroll-unfurl::after{content:"";position:absolute;z-index:-1;right:0;top:-2rem;width:17rem;height:7rem;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse,rgba(155,195,174,.15),transparent 68%);filter:blur(16px);animation:page-mist .5s var(--ease) both}
-  @keyframes scroll-unfurl{from{opacity:0;transform:translateY(13px) scale(.988);clip-path:inset(0 0 18% 0 round 18px)}to{opacity:1;transform:none;clip-path:inset(0 round 18px)}}@keyframes meridian-reveal{from{opacity:0;transform:scaleX(.05)}to{opacity:.75;transform:scaleX(1)}}@keyframes page-mist{from{opacity:0;transform:translateX(3rem)}to{opacity:.8;transform:none}}
+  @keyframes scroll-unfurl{from{opacity:0;transform:translateY(13px) scale(.988);clip-path:inset(0 0 18% 0 round 18px)}to{opacity:1;transform:none;clip-path:inset(0 round 18px)}}@keyframes meridian-reveal{from{opacity:0;transform:scaleX(.05)}to{opacity:.75;transform:scaleX(1)}}@keyframes page-mist{from{opacity:0;transform:translateY(1rem)}to{opacity:.8;transform:none}}
   .scroll-unfurl>div>*{animation:content-rise .34s var(--ease) both}.scroll-unfurl>div>*:nth-child(2){animation-delay:.04s}.scroll-unfurl>div>*:nth-child(3){animation-delay:.08s}.scroll-unfurl>div>*:nth-child(4){animation-delay:.12s}.scroll-unfurl>div>*:nth-child(5){animation-delay:.16s}.scroll-unfurl>div>*:nth-child(6){animation-delay:.2s}.scroll-unfurl>div>*:nth-child(n+7){animation-delay:.24s}
   @keyframes content-rise{ from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
   .nav-seal-active{position:relative;animation:nav-seal-in .3s var(--ease) both}.nav-seal-active::after{content:"";position:absolute;left:50%;bottom:-5px;width:34%;height:1px;border-radius:99px;background:linear-gradient(90deg,transparent,var(--gold),transparent);box-shadow:0 0 8px rgba(201,169,97,.65);transform:translateX(-50%)}@keyframes nav-seal-in{from{opacity:.75;transform:translateY(2px)}to{opacity:1;transform:none}}
@@ -587,7 +599,8 @@
     position: fixed;
     top: 0;
     left: 0;
-    width: 100vw;
+    right: 0;
+    width: auto;
     height: 100vh;
     height: 100dvh;
     pointer-events: none;
@@ -2425,7 +2438,7 @@
       })),
       E('div', { id: 'cinematic-fx', className: 'pointer-events-none fixed inset-0 z-[95] overflow-hidden', 'aria-hidden': 'true' }),
       E(TopBar, Object.assign({ tab: tab, openEvent: openEvent }, ctx)),
-      E('main', { className: 'mx-auto w-full max-w-5xl px-4 pt-11 sm:px-6' },
+      E('main', { className: 'site-main mx-auto w-full max-w-5xl px-4 pt-11 sm:px-6' },
         error && !modal ? E('p', { role: 'alert', className: 'mb-5 rounded-2xl inlay p-4 ' + CIN }, error) : null,
         E('div', { key: (openEvent ? 'event-' + openEvent.id : tab) + '-' + (me ? 'in' : 'out'), className: 'scroll-unfurl' }, body)),
       toasts.length ? D('toast-stack', { 'aria-live': 'polite' }, toasts.map(function(toast){return D('rise glass seal-toast flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm ' + (toast.kind === 'bad' ? CIN : T1), {key:toast.id}, E(Icon,{name:toast.kind === 'bad' ? 'TriangleAlert' : 'CircleCheck',size:16,className:toast.kind === 'bad' ? CIN : JADE}), E('span',{className:'flex-1',role:'status'},toast.msg));})) : null,
@@ -2719,6 +2732,17 @@
   }
 
   /* ---------------- members ---------------- */
+  function scrollListBelowHeader(target) {
+    requestAnimationFrame(function () {
+      if (!target.current) return;
+      var header = document.querySelector('.site-header');
+      var offset = (header ? header.getBoundingClientRect().height : 0) + 12;
+      var top = Math.max(0, window.scrollY + target.current.getBoundingClientRect().top - offset);
+      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: top, behavior: reduced ? 'auto' : 'smooth' });
+    });
+  }
+
   function MembersPage(p) {
     var a = useState('all'), filter = a[0], setFilter = a[1];
     var b = useState(''), q = b[0], setQ = b[1];
@@ -2756,11 +2780,7 @@
     function resetMemberPage() { setMemberPage(1); }
     function moveMemberPage(next) {
       setMemberPage(next);
-      setTimeout(function () {
-        if (!memberListTop.current) return;
-        var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        memberListTop.current.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
-      }, 0);
+      scrollListBelowHeader(memberListTop);
     }
 
     return D('',
@@ -2869,12 +2889,11 @@
     return D('',
       E(PageHead, {
         eyebrow: '試煉佈告', title: '宗門集結', sub: '目前 ' + groups.upcoming.length + ' 場集結・名單由長老統一維護',
-        action: D('flex flex-wrap items-center gap-2', E(Btn, { variant: 'outline', icon: 'QrCode', onClick: function () { p.setModal({ type: 'gateQr', date: todayKey() }); } }, '門禁玉令（自選日期）'), p.isAdmin ? E(Btn, {
+        action: p.isAdmin ? E(Btn, {
           variant: 'primary', icon: 'Plus', nub: 'ArrowRight',
           onClick: function () { p.setModal({ type: 'event', row: null }); }
-        }, '開壇集結') : null)
+        }, '開壇集結') : null
       }),
-      E(TrialCalendar, { p: p }),
       D('mb-5 flex flex-wrap gap-2', [['upcoming', '即將開打'], ['history', '歷史活動']].concat(p.isAdmin ? [['drafts', '草稿']] : []).map(function (item) {
         return E('button', { key: item[0], type: 'button', 'aria-pressed': kind === item[0],
           onClick: function () { p.navigate('events', null, false, item[0]); },
@@ -2886,6 +2905,7 @@
         : (rows.length ? D('grid gap-3.5', rows.map(function (ev) { return E(EventCard, { key: ev.id, ev: ev, p: p }); }))
           : E(Empty, { icon: 'CalendarDays', title: kind === 'drafts' ? '尚無草稿' : (kind === 'history' ? '尚無歷史活動' : '目前沒有即將開打的活動'),
             hint: p.isAdmin ? '可用「開壇集結」新增活動，或切換上方分類查看。' : '請稍後查看，過往場次可在「歷史活動」找到。', action: kind === 'upcoming' ? E(Btn, { variant: 'soft', icon: 'QrCode', onClick: function () { p.setModal({ type: 'gateQr', date: todayKey() }); } }, '開啟門禁玉令（免開團通行證）') : null })),
+      D('event-calendar-section', E(TrialCalendar, { p: p })),
       p.logs.length ? D('mt-6 card-panel inlay p-5',
         D('mb-3 flex items-center gap-2 ' + T3, E(Icon, { name: 'History', size: 14 }), S('type-caption tracking-wide', '近期共編異動')),
         p.logs.slice(0, 4).map(function (l, i) {
@@ -3247,10 +3267,6 @@
       return L.join('\n');
     }
 
-    var side = [
-      { st: STATUSES[1], n: maybe.length },
-      { st: STATUSES[2], n: wait.length }
-    ];
     /* 名單顯示一律男先女後；寫回資料庫時仍用原陣列，順序不受影響 */
     var view = byGender(roster);
     var filteredView = rosterFilter === 'all' ? view : view.filter(function (r) { return r.status === rosterFilter; });
@@ -3260,7 +3276,7 @@
     function chooseRosterFilter(next) { setRosterFilter(next); setRosterPage(1); }
     function moveRosterPage(next) {
       setRosterPage(Math.max(1, Math.min(rosterPageCount, next)));
-      if (rosterListTop.current) rosterListTop.current.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      scrollListBelowHeader(rosterListTop);
     }
 
     return D('',
@@ -3270,16 +3286,11 @@
           E(Btn, {
             variant: gateQrOf(ev, p.venues) ? 'soft' : 'ghost', size: 'sm', icon: 'QrCode',
             onClick: function () { p.setModal({ type: 'gateQr', ev: ev }); }
-          }, gateQrOf(ev, p.venues) ? '門禁碼 (' + gateQrDateOf(ev) + ')' : '門禁碼'),
+          }, '門禁碼'),
           ev.publication !== 'draft' ? E(Btn, { variant: 'ghost', size: 'sm', icon: 'Link', onClick: async function () {
             var ok = await copyText(location.origin + '/console.html?event=' + encodeURIComponent(ev.id));
             p.flash(ok ? '活動連結已複製' : '複製失敗，請複製網址列連結', ok ? 'ok' : 'bad');
-          } }, '複製活動連結') : null,
-          ev.publication !== 'draft' ? E('a', {
-            href: makeGoogleCalendarUrl(ev), target: '_blank', rel: 'noopener',
-            className: BTN + ' ' + BTN_SIZE.sm + ' ' + BTN_VAR.ghost,
-            title: '將這場集結加入 Google 行事曆'
-          }, E(Icon, { name: 'CalendarPlus', size: 13 }), '加入日曆') : null,
+          } }, '複製連結') : null,
           p.isAdmin ? D('flex items-center gap-1',
             E(Btn, {
               variant: 'ghost', size: 'sm', icon: 'CopyPlus',
@@ -3304,7 +3315,7 @@
       /* 主卡：Double-bezel 外殼 + 內核，真磨砂只用在這一張 */
       D('bezel feature-frame',
         D('event-summary core glass overflow-hidden p-6 sm:p-8',
-          D('flex flex-wrap items-start justify-between gap-5',
+          D('flex min-w-0 items-start',
             D('event-summary-heading flex min-w-0 items-start gap-4',
               E(DateSeal, { text: ev.dateText }),
               D('min-w-0',
@@ -3313,58 +3324,34 @@
                   metaLine('Clock', ev.startTime + '–' + ev.endTime),
                   metaLine('MapPin', ev.place),
                   metaLine('DollarSign', '$' + ev.fee + ' / 人'),
-                  D('inline-flex items-center gap-1.5 type-meta ' + recruitment.tone, E(Icon, { name: 'Radio', size: 13 }), recruitment.label)))),
-            D('shrink-0', E(CapacityPill, { value: going.length, cap: cap }))),
+                  D('inline-flex items-center gap-1.5 type-meta ' + recruitment.tone, E(Icon, { name: 'Radio', size: 13 }), recruitment.label))))),
 
           (ev.signupDeadline || ev.cancellationDeadline) ? D('event-deadlines',
             ev.signupDeadline ? D('', S('', '報名截止'), E('time', { dateTime: ev.signupDeadline }, ev.signupDeadline.replace('T', ' ')), S('', '（台灣時間）')) : null,
             ev.cancellationDeadline ? D('', S('', '免費取消期限'), E('time', { dateTime: ev.cancellationDeadline }, ev.cancellationDeadline.replace('T', ' ')), S('', '（台灣時間）')) : null) : null,
 
-          /* Asymmetrical Bento：已入陣佔主位，其餘三態收成窄欄 */
-          D('mt-7 grid gap-3 md:grid-cols-5',
-            D('md:col-span-3',
-              D('h-full rounded-[18px] inlay p-5',
-                {
-                  style: {
-                    borderColor: over ? 'rgba(208,122,108,.24)' : 'rgba(155,195,174,.18)',
-                    backgroundImage: over
-                      ? 'linear-gradient(150deg, rgba(208,122,108,.10), rgba(228,235,232,.012))'
-                      : 'linear-gradient(150deg, rgba(155,195,174,.10), rgba(228,235,232,.012))'
-                  }
-                },
-                D('flex items-center gap-2 type-caption font-medium ' + (over ? CIN : JADE),
-                  S('type-meta leading-none', '✅'), '已入陣'),
-                D('mt-3 flex items-end gap-3',
-                  E('span', { className: 'disp num type-stat font-bold leading-[.85] ' + (over ? CIN : T1) }, String(going.length)),
-                  D('pb-1.5',
-                    S('num block type-section ' + T3, '／ ' + cap + ' 人'),
-                    S('block mt-1 type-caption ' + T3, '男 ' + goMale + '　女 ' + goFemale))),
-                D('mt-5',
-                  D('mb-2 flex items-center justify-between',
-                    S('type-caption tracking-wide ' + T3, '入陣進度'),
-                    S('num type-caption font-medium ' + (over ? CIN : JADE), over ? '超出 ' + (going.length - cap) + ' 人' : pct + '%')),
-                  flow(going.length, cap)),
-                E('p', { className: 'num mt-3 type-caption ' + T3 }, ev.courts + ' 面場 × ' + PER_COURT + ' 人 ＝ 上限 ' + cap + ' 人'))),
-            D('event-secondary-stats grid content-between gap-3 md:col-span-2',
-              side.map(function (x) {
-                return D('flex items-center justify-between rounded-[16px] inlay px-4 py-3.5', { key: x.st.k },
-                  D('flex items-center gap-2 type-meta font-medium ' + x.st.tone,
-                    S('type-caption leading-none', x.st.emoji), x.st.label),
-                  E('span', { className: 'disp num text-[24px] font-bold leading-none ' + (x.n > 0 ? x.st.tone : T3) }, String(x.n)));
-              }))),
+          D('event-attendance',
+            D('event-attendance-count',
+              S('type-meta ' + T3, '已入陣'),
+              E('strong', { className:'disp num ' + (over ? CIN : T1) }, going.length + ' / ' + cap),
+              S('type-caption ' + T3, '男 ' + goMale + '・女 ' + goFemale)),
+            D('event-attendance-meta type-meta',
+              S(GOLD, '觀望 ' + maybe.length), S('text-[var(--amethyst)]', '候補 ' + wait.length))),
+          D('event-summary-progress', flow(going.length, cap)),
+          D('event-summary-capacity type-caption ' + T3,
+            S('', ev.courts + ' 面場 × ' + PER_COURT + ' 人 ＝ 上限 ' + cap + ' 人'),
+            S(over ? CIN : JADE, over ? '超出 ' + (going.length - cap) + ' 人' : '入陣進度 ' + pct + '%')),
+          over ? D('event-summary-alert flex items-start gap-2 type-meta ' + CIN,
+            E(Icon, { name:'TriangleAlert', size:14, className:'shrink-0' }),
+            '入陣人數超出場地上限，請改列候補或加開場地') : null)),
 
-          over ? D('mt-4 flex items-center gap-2.5 rounded-2xl px-4 py-3 type-meta font-medium ' + CIN,
-            { style: { background: 'linear-gradient(180deg, rgba(208,122,108,.12), rgba(208,122,108,.04))', border: '1px solid rgba(208,122,108,.22)' } },
-            E(Icon, { name: 'TriangleAlert', size: 14 }),
-            '入陣人數超出場地上限 ' + (going.length - cap) + ' 人，請改列候補或加開場地') : null)),
-
-      D('mt-8 mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hair)] pb-3',
+      D('event-roster-heading flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hair)] pb-3',
         E('h3', { className: 'disp type-section font-semibold ' + T1 },
           E(Icon, { name: 'Users', size: 14, className: 'mr-1.5 inline' }), '出陣名單 (' + roster.length + ')')
       ),
 
       D('',
-            p.isAdmin ? D('mt-6 flex flex-wrap gap-2.5',
+            p.isAdmin ? D('event-roster-actions',
               E(Btn, {
                 variant: 'primary', icon: 'ListPlus', nub: 'ArrowRight',
                 onClick: function () { p.setModal({ type: 'pick', ev: ev }); }
@@ -3376,14 +3363,7 @@
               E(Btn, {
                 variant: 'soft', icon: 'ClipboardList',
                 onClick: function () { p.setModal({ type: 'line', text: lineText() }); }
-              }, '生成傳訊符')) : E('div', { className: 'mt-6' }, E(ReadOnlyHint)),
-
-            D('mt-8 mb-3.5 flex items-end justify-between',
-              D('',
-                E('span', { className: 'eyebrow' }, '入陣弟子'),
-                E('p', { className: 'disp mt-2.5 text-[20px] font-bold ' + T1 },
-                  String(roster.length), S('text-[13px] font-normal ' + T3, ' 人在列'))),
-              S('type-caption ' + T3, p.isAdmin ? '點右側切換狀態' : '入殿後可切換狀態')),
+              }, '生成傳訊符')) : E('p', { className:'event-roster-hint type-meta ' + T3 }, '觀禮模式・入殿後可維護名單。'),
 
             roster.length ? D('mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl inlay px-3 py-2.5 sm:px-4', { ref: rosterListTop },
               D('flex flex-wrap gap-1.5', [['all', '全部', roster.length], ['going', '入陣', going.length], ['maybe', '觀望', maybe.length], ['wait', '候補', wait.length]].map(function (x) {
