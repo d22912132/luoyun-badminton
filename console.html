@@ -469,6 +469,7 @@
   .event-calendar-section { margin-top:24px; }
   .event-info-grid>div{min-width:0}
   .info-value{overflow-wrap:anywhere}
+  .audit-log-detail{white-space:pre-line;overflow-wrap:anywhere}
   .event-deadlines { display: grid; gap: 8px; margin-top: 16px; font-size: var(--type-meta); color: var(--mist-2); }
   .event-deadlines > div { display: flex; flex-wrap: wrap; gap: 4px 8px; }
   .event-deadlines time { white-space: nowrap; }
@@ -2446,7 +2447,7 @@
     function removeMember(row) { return action('removeMember', { id: row.id }); }
     function saveEvent(row, isNew) { return action('saveEvent', { id: isNew ? undefined : row.id, row: row }); }
     async function removeEvent(row) { var ok = await action('removeEvent', { id: row.id }); if (ok) setOpenEventId(null); return ok; }
-    function writeRoster(ev, roster, logAct, logTarget, logDetail) { return action('writeRoster', { id: ev.id, roster: roster, logAct: logAct, logDetail: logDetail }); }
+    function writeRoster(ev, roster) { return action('writeRoster', { id: ev.id, roster: roster }); }
     function addGuest(ev, row) { return action('addGuest', { id: ev.id, row: row }); }
     function updateLineup(ev, lineup) { return action('updateLineup', { id: ev.id, row: { lineup: lineup } }); }
     function callLineup(ev, courtNum, lineup) { return action('callLineup', { id: ev.id, row: { courtNum: courtNum, lineup: lineup } }); }
@@ -3321,7 +3322,7 @@
       var next = roster.map(function (x) {
         return x.rid === r.rid ? Object.assign({}, x, { status: kk, updatedBy: p.me.account, updatedAt: nowISO() }) : x;
       });
-      p.writeRoster(ev, next, '調整入陣', ev.dateText + '・' + r.nickname, statusMeta(r.status).label + ' → ' + statusMeta(kk).label);
+      p.writeRoster(ev, next);
     }
     function removeRow(r) {
       if (!p.needAdmin()) return;
@@ -3329,7 +3330,7 @@
         type: 'confirm', title: '移出陣列', danger: true, ok: '移出',
         body: '將「' + r.nickname + '」移出這場集結的名單？弟子名冊不受影響，之後可以再點將回來。',
         run: function () {
-          return p.writeRoster(ev, roster.filter(function (x) { return x.rid !== r.rid; }), '移出陣列', ev.dateText + '・' + r.nickname, '');
+          return p.writeRoster(ev, roster.filter(function (x) { return x.rid !== r.rid; }));
         }
       });
     }
@@ -5693,13 +5694,13 @@
           D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name: 'Search', size: 15 })),
           E('input', {
             value: props.q, onChange: function (ev) { props.setQ(ev.target.value); },
-            placeholder: '搜尋身分、動作、對象…', className: INPUT + ' pl-11'
+            placeholder: '搜尋身分、動作、對象、細節…', 'aria-label': '搜尋宗門日誌', className: INPUT + ' pl-11'
           })),
         D('flex gap-2',
           E(Btn, { variant: 'outline', icon: 'RefreshCw', onClick: p.loadLogs }, '重新載入'),
           E(Btn, { variant: 'outline', icon: 'Copy', onClick: props.exportCsv }, '複製 CSV'))),
       props.rows.length === 0
-        ? E(Empty, { icon: 'ScrollText', title: '日誌尚無記載', hint: '任何收錄、修改、撤除與狀態調整都會自動寫入，保留最近 14 天。' })
+        ? E(Empty, { icon: 'ScrollText', title: '日誌尚無記載', hint: '任何收錄、修改、撤除與狀態調整都會自動寫入，保留最近 400 筆。' })
         : D(CARD + ' scroll-x overflow-hidden',
           E('table', { className: 'w-full min-w-[680px] table-fixed border-collapse text-left' },
             E('colgroup', null,
@@ -5715,7 +5716,7 @@
                 E('th', { className: 'px-4 py-3 text-[10.5px] tracking-wide font-medium ' + T3 }, '動作'),
                 E('th', { className: 'px-4 py-3 text-[10.5px] tracking-wide font-medium ' + T3 }, '對象'),
                 E('th', { className: 'px-4 py-3 text-[10.5px] tracking-wide font-medium ' + T3 }, '細節'))),
-            E('tbody', null, props.rows.slice(0, 200).map(function (l, idx) {
+            E('tbody', null, props.rows.map(function (l, idx) {
               return E('tr', { key: idx, className: 'border-b border-[var(--hair)] last:border-0 transition-colors hover:bg-[rgba(228,235,232,.03)]' },
                 E('td', { className: 'num px-4 py-3 text-[11.5px] ' + T3 }, fmtTime(l.t)),
                 E('td', { className: 'px-4 py-3' },
@@ -5723,7 +5724,7 @@
                 E('td', { className: 'px-4 py-3' },
                   E('span', { className: 'tier', style: { '--tc': 'var(--mist-2)', '--tb': 'rgba(228,235,232,.10)', '--th': 'rgba(228,235,232,.05)', '--tl': 'rgba(228,235,232,.015)' } }, l.act)),
                 E('td', { className: 'px-4 py-3 text-[13px] ' + T2 }, D('truncate', l.target || '—')),
-                E('td', { className: 'px-4 py-3 text-[11.5px] ' + T3 }, D('truncate', l.detail || '—')));
+                E('td', { className: 'px-4 py-3 text-[11.5px] ' + T2 }, D('audit-log-detail', l.detail || (l.act === '更新陣列' ? '舊紀錄未保存異動細節' : '—'))));
             })))));
   }
 

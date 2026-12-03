@@ -61,6 +61,27 @@ function member(row) {
   return { nickname: text(row.nickname, '暱稱', 80), gender: row.gender,
     level: number(row.level, '程度', 1, 10), referrer: text(row.referrer ?? '', '備註', 500, true) };
 }
+function rosterChangeDetail(before, after) {
+  const previous = new Map(before.map(r => [r.rid, r])), next = new Map(after.map(r => [r.rid, r]));
+  const statuses = { going: '入陣', maybe: '觀望', wait: '候補' }, changes = [];
+  for (const r of before) {
+    if (!next.has(r.rid)) changes.push(`移除：${r.nickname}（${statuses[r.status]}）`);
+  }
+  for (const r of after) {
+    const old = previous.get(r.rid);
+    if (!old) { changes.push(`新增：${r.nickname}（${statuses[r.status]}）`); continue; }
+    if (old.status !== r.status) changes.push(`狀態：${r.nickname}（${statuses[old.status]} → ${statuses[r.status]}）`);
+    const fields = [];
+    if (old.nickname !== r.nickname) fields.push(`暱稱：${old.nickname} → ${r.nickname}`);
+    if (old.gender !== r.gender) fields.push(`性別：${old.gender === 'male' ? '男' : '女'} → ${r.gender === 'male' ? '男' : '女'}`);
+    if (old.level !== r.level) fields.push(`程度：${old.level} → ${r.level}`);
+    if ((old.referrer || '') !== r.referrer) fields.push(`備註：${JSON.stringify(old.referrer || '')} → ${JSON.stringify(r.referrer)}`);
+    if ((old.memberId || null) !== r.memberId) fields.push(`名冊關聯：${old.memberId || '未連結'} → ${r.memberId || '未連結'}`);
+    if (fields.length) changes.push(`修改：${r.nickname}（${fields.join('；')}）`);
+  }
+  if (before.length === after.length && before.some((r, i) => r.rid !== after[i].rid) && before.every(r => next.has(r.rid))) changes.push('調整名單順序');
+  return changes.join('\n') || '名單未變更';
+}
 function lineupData(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const cleanList = arr => Array.isArray(arr) ? arr.filter(p => p != null && String(p).trim()).map(p => String(p).trim()) : [];
@@ -278,7 +299,7 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
   function mutate(state, me, body) {
     if (body.version !== state.version) reject('其他長老已更新資料。已載入最新版本，請關閉編輯視窗後重新操作。', 409);
     const { action, row = {}, id } = body;
-    let target = '', resultId = id;
+    let target = '', detail = '', resultId = id;
     const find = collection => { const r = collection.find(x => x.id === id); if (!r) reject('資料已不存在', 404); return r; };
     const uniqueName = (rows, value, exclude) => {
       if (rows.some(r => r.id !== exclude && r.nickname.toLowerCase() === value.toLowerCase())) reject('這個暱稱已經存在');
@@ -425,6 +446,7 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
     } else if (action === 'writeRoster') {
       const ev = find(state.events);
       if (!Array.isArray(body.roster) || body.roster.length > 500) reject('名單格式不正確或超過 500 人');
+      const previousRoster = ev.roster;
       const seen = new Set(), names = new Set();
       ev.roster = body.roster.map(r => {
         if (!r || !['going', 'maybe', 'wait'].includes(r.status)) reject('報名狀態不正確');
@@ -438,6 +460,7 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
         return { ...fields, rid, memberId: linked?.id || null, status: r.status,
           addedBy: prev?.addedBy || me.account, addedAt: prev?.addedAt || now() };
       });
+      detail = rosterChangeDetail(previousRoster, ev.roster);
       ev.updatedAt = now(); target = ev.title;
     } else if (action === 'addGuest') {
       const ev = find(state.events), fields = member(row);
@@ -485,7 +508,7 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
       saveVenue: '儲存場館', removeVenue: '移除場館', approveIntent: '核准意願', rejectIntent: '婉拒意願',
       writeRoster: '更新陣列', addGuest: '納入散修', saveAdmin: '更新長老', removeAdmin: '革除長老', changePin: '變更口令', changeHonorific: '更換稱號',
       updateLineup: '更新排位', callLineup: '宣佈上場' };
-    audit(state, me, labels[action], target);
+    audit(state, me, labels[action], target, detail);
     return resultId;
   }
   return async (req, res) => {

@@ -144,6 +144,40 @@ test('shared club: authentication, permissions, persistence, validation and conf
     await act('writeRoster', { id: eventId, roster: [...ev.roster, { ...ev.roster[0], rid: 'another' }] }, ownerCookie, 400);
     await act('writeRoster', { id: eventId, roster: [{ ...ev.roster[0], status: 'bad' }] }, ownerCookie, 400);
   });
+  await t.test('roster audit records server-verified additions, removals, status and field changes atomically', async () => {
+    const original = structuredClone(state.events.find(e => e.id === eventId).roster);
+    const guest = { rid: 'audit-guest', nickname: '紀錄甲', gender: 'female', level: 3, status: 'maybe' };
+    await act('writeRoster', { id: eventId, roster: [...original, guest], logDetail: '偽造細節', who: 'hacker' });
+    assert.equal(state.logs[0].act, '更新陣列'); assert.equal(state.logs[0].who, owner.account);
+    assert.equal(state.logs[0].target, '測試活動'); assert.ok(Number.isFinite(Date.parse(state.logs[0].t)));
+    assert.equal(state.logs[0].detail, '新增：紀錄甲（觀望）');
+    await act('writeRoster', { id: eventId, roster: [{ ...original[0], nickname: '偽造名稱', status: 'wait' },
+      { ...guest, rid: 'audit-next', nickname: '紀錄乙', status: 'going' }] });
+    assert.equal(state.logs[0].detail, '移除：紀錄甲（觀望）\n狀態：測試弟子（入陣 → 候補）\n新增：紀錄乙（入陣）');
+    let roster = state.events.find(e => e.id === eventId).roster;
+    await act('writeRoster', { id: eventId, roster });
+    assert.equal(state.logs[0].detail, '名單未變更');
+    await act('writeRoster', { id: eventId, roster: [...roster].reverse() });
+    assert.equal(state.logs[0].detail, '調整名單順序');
+    roster = state.events.find(e => e.id === eventId).roster;
+    await act('writeRoster', { id: eventId, roster: roster.map(r => r.rid === 'audit-next'
+      ? { ...r, nickname: '紀錄丙', gender: 'male', level: 6, referrer: '兩行\n備註', status: 'maybe' } : r) });
+    assert.equal(state.logs[0].detail, '狀態：紀錄丙（入陣 → 觀望）\n修改：紀錄丙（暱稱：紀錄乙 → 紀錄丙；性別：女 → 男；程度：3 → 6；備註："" → "兩行\\n備註"）');
+    const before = structuredClone(state);
+    await act('writeRoster', { id: eventId, roster: [{ ...guest, status: 'invalid' }] }, ownerCookie, 400);
+    const conflict = await request('/api/action', { action: 'writeRoster', version: state.version - 1, id: eventId, roster: [] });
+    assert.equal(conflict.status, 409);
+    const unchanged = (await request('/api/state')).body;
+    assert.deepEqual(unchanged.logs, before.logs); assert.equal(unchanged.version, before.version);
+    assert.deepEqual(unchanged.events.find(e => e.id === eventId).roster, before.events.find(e => e.id === eventId).roster);
+    await act('writeRoster', { id: eventId, roster: Array.from({ length: 500 }, (_, i) => ({ ...guest, rid: 'bulk-' + i, nickname: '批次道友' + i })) });
+    assert.equal(state.logs[0].detail.split('\n').filter(s => s.startsWith('新增：')).length, 500);
+    assert.match(state.logs[0].detail, /新增：批次道友499（觀望）/);
+    await act('writeRoster', { id: eventId, roster: original });
+    assert.equal(state.logs[0].detail.split('\n').filter(s => s.startsWith('移除：')).length, 500);
+    assert.match(state.logs[0].detail, /移除：批次道友499（觀望）/);
+    assert.equal((await request('/api/public', undefined, '')).body.logs, undefined);
+  });
   await t.test('gateQr and lineup actions work and appear in publicData', async () => {
     const ev = state.events.find(e => e.id === eventId);
     await act('saveEvent', { id: eventId, row: { ...ev, gateQr: 'data:image/webp;base64,mockqr', gateQrFrom: '2000-01-01', gateQrDate: '2099/09/30' } });

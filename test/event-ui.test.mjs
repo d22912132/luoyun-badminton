@@ -5,6 +5,22 @@ import vm from 'node:vm';
 
 const html = readFileSync(new URL('../console.html', import.meta.url), 'utf8');
 
+test('日誌完整列出保留的紀錄及多行異動，舊空白紀錄不推測補寫', () => {
+  const E = (tag, props, ...children) => ({ tag, props, children });
+  const ctx = vm.createContext({ E, D: (cls, ...children) => E('div', { className: cls }, ...children), S: () => null,
+    Icon: 'Icon', Btn: 'Btn', Empty: 'Empty', INPUT: '', CARD: '', T1: '', T2: '', T3: '', fmtTime: t => t });
+  vm.runInContext(html.match(/  function LogList\([^]*?\n  \}/)[0], ctx);
+  const rows = Array.from({ length: 250 }, (_, i) => ({ t: String(i), who: 'owner', name: '掌門', act: '更新陣列', target: '測試活動', detail: i ? '新增：甲\n移除：乙' : '' }));
+  function flatten(node) {
+    if (Array.isArray(node)) return node.flatMap(flatten);
+    return node && typeof node === 'object' ? [node, ...flatten(node.children)] : [node];
+  }
+  const nodes = flatten(ctx.LogList({ p: {}, rows, q: '' }));
+  assert.equal(nodes.filter(n => n?.tag === 'tr').length, 251);
+  assert.ok(nodes.includes('新增：甲\n移除：乙'));
+  assert.ok(nodes.includes('舊紀錄未保存異動細節'));
+});
+
 test('修為提示框在左右邊緣保留留白，不讓頁面橫向溢出', () => {
   for (const viewport of [320, 375, 390, 768, 1440]) {
     const width = Math.min(304, viewport - 32);
