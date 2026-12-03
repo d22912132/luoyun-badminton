@@ -111,7 +111,7 @@
 
   *{ box-sizing:border-box }
   button:focus-visible,a:focus-visible{outline:2px solid var(--jade-300);outline-offset:3px}
-  @media(max-width:640px){button,a.btn{min-height:44px;touch-action:manipulation} .btn,.theme-toggle,.roster-status-switch button{min-width:44px;min-height:44px} input{font-size:16px!important}}
+  @media(max-width:640px),(max-width:1023px) and (max-height:500px){button,a.btn{min-height:44px;touch-action:manipulation} .btn,.theme-toggle,.roster-status-switch button{min-width:44px;min-height:44px} input{font-size:16px!important}}
   html,body{ background:var(--ink-0); }
   body{
     margin:0; color:var(--mist-2);
@@ -866,6 +866,7 @@
   .calendar-note{margin-top:.3rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--type-caption);color:var(--gold)}
   .calendar-event{display:flex;width:100%;align-items:center;gap:.35rem;margin-top:.35rem;padding:.35rem .4rem;border-radius:9px;border:1px solid rgba(155,195,174,.18);background:rgba(110,158,136,.10);color:var(--jade-100);font-size:11px;text-align:left;transition:background .2s var(--ease),border-color .2s var(--ease)}
   .calendar-event:hover{background:rgba(110,158,136,.19);border-color:rgba(155,195,174,.38)}
+  .calendar-day-events{display:contents}
   .calendar-event-dot{width:5px;height:5px;flex:none;border-radius:50%;background:var(--jade-300);box-shadow:0 0 7px rgba(155,195,174,.8)}
   .calendar-add{position:absolute;right:.4rem;top:.45rem;display:grid;width:26px;height:26px;place-items:center;border-radius:9px;color:var(--mist-3);opacity:0;transition:opacity .2s,background .2s,color .2s}
   .calendar-day:hover .calendar-add,.calendar-add:focus-visible{opacity:1}.calendar-add:hover{background:rgba(155,195,174,.12);color:var(--jade-100)}
@@ -968,7 +969,7 @@
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
   }
   @media(max-width:640px){
-    .calendar-day{min-height:64px;padding:.35rem .2rem;cursor:pointer}.calendar-weekday{padding:.5rem .1rem;font-size:var(--type-caption)}.calendar-number{height:26px;width:26px;font-size:var(--type-caption)}.calendar-note,.calendar-event-title,.calendar-add{display:none}.calendar-event{justify-content:center;padding:.28rem;margin-top:.12rem;border:0;background:transparent}.calendar-event-dot{width:8px;height:8px}
+    .calendar-day{min-height:64px;padding:.35rem .2rem;cursor:pointer}.calendar-weekday{padding:.5rem .1rem;font-size:var(--type-caption)}.calendar-number{position:relative;z-index:1;height:26px;width:26px;font-size:var(--type-caption);pointer-events:none}button.calendar-number{pointer-events:auto}.calendar-note,.calendar-event-title,.calendar-add{display:none}.calendar-day.has-events{min-height:96px}.calendar-day.has-multiple-events{min-height:128px}.calendar-day-events{position:absolute;inset:0;display:flex;flex-direction:column}.calendar-event{flex:1;min-height:44px;justify-content:center;padding:.28rem;margin:0;border:0;border-radius:0;background:transparent}.calendar-event:first-child{padding-top:30px}.calendar-event-dot{width:8px;height:8px}
     .roster-status-wrap{width:100%;justify-content:space-between;margin-top:.25rem}
     .roster-status-switch{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
   }
@@ -1738,7 +1739,12 @@
   /* 補充事項：該場專屬（用球、截止、場館提醒、導航），與門規分開 */
   function notesOf(ev) {
     if (!ev.note) return [];
-    return String(ev.note).split(/[｜|\r\n]+/).map(function (t) { return t.trim(); }).filter(Boolean);
+    return String(ev.note).split(/[｜|\r\n]+/).map(function (t) {
+      t = t.trim();
+      // 舊備註的取消時間跟隨專用欄位，保留其餘提醒與原始資料。
+      if (ev.cancellationDeadline) t = t.replace(/(?:\d{4}[-/])?\d{1,2}[-/]\d{1,2}(?:\s*[（(][^）)\r\n]*[）)])?\s+\d{1,2}:\d{2}(?=\s*前可免費取消)/g, ev.cancellationDeadline.replace('T', ' ') + '（台灣時間）');
+      return t;
+    }).filter(Boolean);
   }
   /* 拆成 符號 / 標題 / 內文 三層，供門規卡片列建立視覺階層 */
   function parseRule(s) {
@@ -3097,7 +3103,7 @@
     for (var i = 0; i < 42; i++) {
       var day = i - offset + 1, valid = day >= 1 && day <= count, iso = valid ? year + '-' + pad2(month) + '-' + pad2(day) : '', d = valid ? new Date(year, month - 1, day) : null;
       var info = officialByDate[iso], evs = eventsByDate[iso] || [], weekend = valid && (d.getDay() === 0 || d.getDay() === 6), holiday = info && info.isHoliday, isSel = valid && selectedDate === iso;
-      cells.push(D('calendar-day' + (!valid ? ' is-out' : '') + (weekend ? ' is-weekend' : '') + (holiday ? ' is-holiday' : '') + (iso === todayKey() ? ' is-today' : '') + (isSel ? ' is-selected' : '') + (valid ? ' cursor-pointer' : ''),
+      cells.push(D('calendar-day' + (!valid ? ' is-out' : '') + (weekend ? ' is-weekend' : '') + (holiday ? ' is-holiday' : '') + (iso === todayKey() ? ' is-today' : '') + (isSel ? ' is-selected' : '') + (evs.length ? ' has-events' : '') + (evs.length > 1 ? ' has-multiple-events' : '') + (valid ? ' cursor-pointer' : ''),
         {
           key: i,
           onClick: valid ? function (date) { return function () { setSelectedDate(function (prev) { return prev === date ? '' : date; }); }; }(iso) : undefined
@@ -3107,7 +3113,7 @@
           : E('span', { className: 'calendar-number', 'aria-label': iso }, String(day))) : null,
         valid && p.isAdmin ? E('button', { type: 'button', className: 'calendar-add', onClick: function (date) { return function (ev) { ev.stopPropagation(); createAt(date); }; }(iso), title: '在此日開團', 'aria-label': iso + ' 開團' }, E(Icon, { name: 'Plus', size: 13 })) : null,
         info && info.note ? E('p', { className: 'calendar-note', title: info.note }, info.note) : null,
-        evs.slice(0, 2).map(function (ev) { return E('button', { type: 'button', key: ev.id, className: 'calendar-event', onClick: function (e) { e.stopPropagation(); p.setOpenEventId(ev.id); }, title: ev.title }, E('i', { className: 'calendar-event-dot' }), E('span', { className: 'calendar-event-title truncate' }, ev.title)); }),
+        evs.length ? D('calendar-day-events', evs.slice(0, 2).map(function (ev) { return E('button', { type: 'button', key: ev.id, className: 'calendar-event', onClick: function (e) { e.stopPropagation(); p.setOpenEventId(ev.id); }, title: ev.title, 'aria-label': iso + ' ' + ev.title }, E('i', { className: 'calendar-event-dot' }), E('span', { className: 'calendar-event-title truncate' }, ev.title)); })) : null,
         evs.length > 2 ? E('span', { className: 'mt-1 block text-center text-[10px] ' + T3 }, '+' + (evs.length - 2)) : null));
     }
     var focus = official.filter(function (d) { return d.date.slice(0, 7) === monthKey && d.note; }).map(function (d) { return { date: d.date, label: d.note, holiday: true }; });

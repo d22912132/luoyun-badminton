@@ -104,6 +104,23 @@ test('補充事項保留問號、網址與查詢參數，只依換行或分隔�
   }
 });
 
+test('活動頁與傳訊符的舊取消備註跟隨專用期限，保留費用提醒及原始資料', () => {
+  for (const file of ['console.html', 'index.html']) {
+    const source = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+    const ctx = vm.createContext({});
+    vm.runInContext(source.match(/  function notesOf\([^]*?\n  \}/)[0], ctx);
+    const note = '用球：輝厲2號｜12/21 (一) 23:00 前可免費取消，之後恕需補場地費\n導航：https://maps.google.com/?cid=123&x=1';
+    const ev = { note, cancellationDeadline: '2026-12-21T00:00' };
+    assert.deepEqual(Array.from(ctx.notesOf(ev)), ['用球：輝厲2號', '2026-12-21 00:00（台灣時間） 前可免費取消，之後恕需補場地費', '導航：https://maps.google.com/?cid=123&x=1']);
+    assert.equal(ev.note, note);
+    ev.cancellationDeadline = '2026-12-20T20:30';
+    assert.match(ctx.notesOf(ev)[1], /2026-12-20 20:30/);
+    assert.equal(ctx.notesOf({ note })[1], '12/21 (一) 23:00 前可免費取消，之後恕需補場地費');
+    assert.equal(ctx.notesOf({ note: '請提前通知管理員取消', cancellationDeadline: ev.cancellationDeadline })[0], '請提前通知管理員取消');
+    assert.equal(ctx.notesOf({ note: '2026-12-21（星期一） 23:00 前可免費取消', cancellationDeadline: ev.cancellationDeadline })[0], '2026-12-20 20:30（台灣時間） 前可免費取消');
+  }
+});
+
 test('未儲存表單的取消、離開與重新整理提醒可保留內容，成功儲存後解除提醒', () => {
   const initial = { current: undefined }, listeners = new Set(); let closed = 0, discard;
   const ctx = vm.createContext({
