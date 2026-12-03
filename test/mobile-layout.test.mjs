@@ -185,7 +185,10 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
   nodes=render();assert.equal(rows(nodes).length,0);assert.equal(nodes.find(n=>n.tag==='Empty').props.title,'找不到相符的道友');
   nodes.find(n=>n.tag==='button'&&n.children.includes('候補 1')).props.onClick();
   nodes=render();assert.equal(rows(nodes).length,1);
+  let focused=false,focusOptions;
+  search(nodes).props.ref.current={focus(options){focused=true;focusOptions=options;}};
   nodes.find(n=>n.props?.ariaLabel==='清除名單搜尋').props.onClick();
+  assert.equal(focused,true);assert.equal(focusOptions.preventScroll,true);
   nodes=render();assert.equal(search(nodes).props.value,'');assert.equal(rows(nodes).length,1);
   nodes.find(n=>n.tag==='button'&&n.children.includes('全部 26')).props.onClick();
   nodes=render();assert.equal(rows(nodes).length,10);
@@ -193,4 +196,37 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
   button(nodes,'地點').props.onClick();assert.equal(scrolled,refs[1]);
   button(nodes,'門規').props.onClick();assert.equal(scrolled,refs[2]);
   button(nodes,'名單').props.onClick();assert.equal(scrolled,refs[0]);
+});
+
+test('未開團日期提供原生按鈕、可切換選取狀態，保留活動入口及管理員開團功能',()=>{
+  let values=[],cursor=0,opened,modal,stopped=0;
+  const E=(tag,props,...children)=>({tag,props,children,$$typeof:true});
+  const wrap=(tag,className,args)=>{
+    const children=[...args],props=children[0]&&!children[0].$$typeof&&!Array.isArray(children[0])&&typeof children[0]==='object'?children.shift():{};
+    return E(tag,{...props,className},...children);
+  };
+  const ctx=vm.createContext({E,D:(cls,...args)=>wrap('div',cls,args),S:(cls,...args)=>wrap('span',cls,args),
+    useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return[values[i],v=>values[i]=typeof v==='function'?v(values[i]):v];},
+    useEffect(){},todayKey:()=> '2026-12-03',pad2:n=>String(n).padStart(2,'0'),Btn:'Btn',Icon:'Icon',T1:'',T2:'',T3:'',JADE:'',GOLD:''});
+  vm.runInContext(html.slice(html.indexOf('  function TrialCalendar('),html.indexOf('  function IntentPanel(')),ctx);
+  const p={events:[{id:'event-25',date:'2026-12-25',title:'已開團活動'}],isAdmin:false,needAdmin:()=>true,setModal:m=>modal=m,setOpenEventId:id=>opened=id};
+  const render=()=>{cursor=0;return flatten(ctx.TrialCalendar({p}));};
+  let nodes=render();nodes.find(n=>n.tag==='Btn'&&n.children.includes('展開')).props.onClick();
+  nodes=render();
+  const dateButton=(list,date)=>list.find(n=>n.tag==='button'&&n.props.className==='calendar-day-select'&&n.props['aria-label'].startsWith(date));
+  assert.equal(nodes.filter(n=>n.props?.className==='calendar-day-select').length,30);
+  let day=dateButton(nodes,'2026-12-24');
+  assert.equal(day.props.type,'button');assert.equal(day.props['aria-pressed'],false);
+  assert.equal(nodes.find(n=>n.tag==='span'&&n.children.includes('24')).props['aria-hidden'],true);
+  assert.equal(dateButton(nodes,'2026-12-03').props['aria-current'],'date');
+  day.props.onClick({stopPropagation(){stopped++;}});
+  nodes=render();assert.equal(dateButton(nodes,'2026-12-24').props['aria-pressed'],true);assert.equal(stopped,1);
+  nodes.find(n=>n.tag==='Btn'&&n.children.includes('門禁碼')).props.onClick();assert.equal(modal.date,'2026-12-24');
+  dateButton(nodes,'2026-12-24').props.onClick({stopPropagation(){}});
+  nodes=render();assert.equal(dateButton(nodes,'2026-12-24').props['aria-pressed'],false);
+  assert.equal(dateButton(nodes,'2026-12-25'),undefined);
+  nodes.find(n=>n.props?.className==='calendar-event').props.onClick({stopPropagation(){}});assert.equal(opened,'event-25');
+  p.isAdmin=true;nodes=render();assert.equal(nodes.some(n=>n.props?.className==='calendar-day-select'),false);
+  nodes.find(n=>n.props?.['aria-label']==='2026-12-24 建立活動').props.onClick({stopPropagation(){}});
+  assert.equal(modal.type,'event');assert.equal(modal.prefillDate,'2026-12-24');
 });

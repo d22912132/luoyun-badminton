@@ -864,6 +864,8 @@
   .calendar-number{display:flex;height:28px;width:28px;align-items:center;justify-content:center;border-radius:9px;font:600 var(--type-meta) 'Noto Serif TC',serif;color:var(--mist-2)}
   .calendar-day.is-today .calendar-number{color:#08120E;background:var(--jade-300);box-shadow:0 0 16px -5px rgba(155,195,174,.8)}
   .calendar-day.is-selected{box-shadow:inset 0 0 0 1.5px var(--jade-300);background:rgba(155,195,174,.09)}
+  .calendar-day-select{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer}
+  .calendar-day-select:focus-visible{outline-offset:-3px}
   .calendar-note{margin-top:.3rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--type-caption);color:var(--gold)}
   .calendar-event{display:flex;width:100%;align-items:center;gap:.35rem;margin-top:.35rem;padding:.35rem .4rem;border-radius:9px;border:1px solid rgba(155,195,174,.18);background:rgba(110,158,136,.10);color:var(--jade-100);font-size:11px;text-align:left;transition:background .2s var(--ease),border-color .2s var(--ease)}
   .calendar-event:hover{background:rgba(110,158,136,.19);border-color:rgba(155,195,174,.38)}
@@ -3096,6 +3098,7 @@
       if (!p.needAdmin()) return;
       p.setModal({ type: 'event', row: null, prefillDate: date });
     }
+    function selectDate(date) { setSelectedDate(function (prev) { return prev === date ? '' : date; }); }
 
     var official = (calendars[year] && calendars[year].days) || [];
     var officialByDate = {}; official.forEach(function (d) { officialByDate[d.date] = d; });
@@ -3107,11 +3110,17 @@
       cells.push(D('calendar-day' + (!valid ? ' is-out' : '') + (weekend ? ' is-weekend' : '') + (holiday ? ' is-holiday' : '') + (iso === todayKey() ? ' is-today' : '') + (isSel ? ' is-selected' : '') + (evs.length ? ' has-events' : '') + (evs.length > 1 ? ' has-multiple-events' : '') + (valid ? ' cursor-pointer' : ''),
         {
           key: i,
-          onClick: valid ? function (date) { return function () { setSelectedDate(function (prev) { return prev === date ? '' : date; }); }; }(iso) : undefined
+          onClick: valid ? function (date) { return function () { selectDate(date); }; }(iso) : undefined
         },
+        valid && !p.isAdmin && !evs.length ? E('button', {
+          type: 'button', className: 'calendar-day-select',
+          'aria-label': iso + '，尚未開團' + (info && info.note ? '，' + info.note : '') + '，檢視當日試煉與節日',
+          'aria-pressed': isSel, 'aria-current': iso === todayKey() ? 'date' : undefined,
+          onClick: function (date) { return function (e) { e.stopPropagation(); selectDate(date); }; }(iso)
+        }) : null,
         valid ? (p.isAdmin
           ? E('button', { type: 'button', className: 'calendar-number', onClick: function (date) { return function (ev) { ev.stopPropagation(); createAt(date); }; }(iso), 'aria-label': iso + ' 建立活動' }, String(day))
-          : E('span', { className: 'calendar-number', 'aria-label': iso }, String(day))) : null,
+          : E('span', { className: 'calendar-number', 'aria-label': evs.length ? iso : undefined, 'aria-hidden': !evs.length ? true : undefined }, String(day))) : null,
         valid && p.isAdmin ? E('button', { type: 'button', className: 'calendar-add', onClick: function (date) { return function (ev) { ev.stopPropagation(); createAt(date); }; }(iso), title: '在此日開團', 'aria-label': iso + ' 開團' }, E(Icon, { name: 'Plus', size: 13 })) : null,
         info && info.note ? E('p', { className: 'calendar-note', title: info.note }, info.note) : null,
         evs.length ? D('calendar-day-events', evs.slice(0, 2).map(function (ev) { return E('button', { type: 'button', key: ev.id, className: 'calendar-event', onClick: function (e) { e.stopPropagation(); p.setOpenEventId(ev.id); }, title: ev.title, 'aria-label': iso + ' ' + ev.title }, E('i', { className: 'calendar-event-dot' }), E('span', { className: 'calendar-event-title truncate' }, ev.title)); })) : null,
@@ -3305,6 +3314,7 @@
     var queryState = useState(''), rosterQuery = queryState[0], setRosterQuery = queryState[1];
     var rosterListTop = useRef(null);
     var locationTop = useRef(null), rulesTop = useRef(null);
+    var rosterSearchInput = useRef(null);
     var roster = resolveRoster(ev.roster, p.members);
     var cap = capacityOf(ev.courts);
     var going = roster.filter(function (r) { return r.status === 'going'; });
@@ -3474,9 +3484,9 @@
 
             roster.length ? D('roster-search',
               D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name:'Search', size:15 })),
-              E('input', { type:'search', value:rosterQuery, 'aria-label':'搜尋活動名單暱稱', placeholder:'搜尋名單暱稱…', autoComplete:'off', enterKeyHint:'search', className:INPUT,
+              E('input', { ref:rosterSearchInput, type:'search', value:rosterQuery, 'aria-label':'搜尋活動名單暱稱', placeholder:'搜尋名單暱稱…', autoComplete:'off', enterKeyHint:'search', className:INPUT,
                 onChange:function (e) { setRosterQuery(e.target.value); setRosterPage(1); } }),
-              rosterQuery ? D('roster-search-clear', E(Btn, { variant:'ghost', size:'icon', icon:'X', ariaLabel:'清除名單搜尋', onClick:function () { setRosterQuery(''); setRosterPage(1); } })) : null) : null,
+              rosterQuery ? D('roster-search-clear', E(Btn, { variant:'ghost', size:'icon', icon:'X', ariaLabel:'清除名單搜尋', onClick:function () { setRosterQuery(''); setRosterPage(1); if (rosterSearchInput.current) rosterSearchInput.current.focus({ preventScroll:true }); } })) : null) : null,
 
             roster.length ? D('roster-filter mb-3 flex flex-wrap items-center justify-between gap-3',
               D('flex flex-wrap gap-1.5', [['all', '全部', searchView.length], ['going', '入陣', searchView.filter(function (r) { return r.status === 'going'; }).length], ['maybe', '觀望', searchView.filter(function (r) { return r.status === 'maybe'; }).length], ['wait', '候補', searchView.filter(function (r) { return r.status === 'wait'; }).length]].map(function (x) {
