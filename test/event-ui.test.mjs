@@ -126,6 +126,7 @@ test('未儲存表單的取消、離開與重新整理提醒可保留內容，�
 test('QR 儲存失敗不誤報成功，彈窗重新渲染時讀取最新活動圖片', async () => {
   let succeeded = false, seen; const messages = [];
   const ctx = vm.createContext({ useRef: () => ({ current: null }), useState: v => [v, () => {}],
+    React: { useId: () => 'test-gate-date' },
     useFormGuard: () => ({ close() {}, saved() {} }), todayKey: () => '2026-10-15', gateQrOf: ev => { seen = ev.gateQr; return ev.gateQr; },
     gateQrDateOf: () => '', gateQrHint: () => '', E: (tag, props, ...children) => ({ tag, props, children }), D: () => null, S: () => null,
     Modal: 'Modal', Btn: 'Btn', Icon: 'Icon', Field: 'Field', SwordQrSeal: 'SwordQrSeal', INPUT: '', T1: '', T3: '', DEFAULT_GATE_QR_MONTH: '2026-10' });
@@ -141,8 +142,37 @@ test('QR 儲存失敗不誤報成功，彈窗重新渲染時讀取最新活動�
   await modal.props.footer.find(item => item?.props.key === 'del').props.onClick();
   assert.deepEqual(messages, ['門禁碼已清除']);
   const standaloneModal = ctx.GateQrModal({ events: [], venues: [], modal: { type: 'gateQr', date: '2026-11-05' }, isAdmin: false, flash: () => {} });
-  assert.equal(standaloneModal.props.title, '門禁玉令產生器（自選日期）');
+  assert.equal(standaloneModal.props.title, '門禁玉令產生器');
   assert.equal(standaloneModal.props.sub, '免開團・指定日期：2026-11-05');
+});
+
+test('門禁日期標籤連結到輸入欄位，選日期與今日按鈕仍更新通行日期', () => {
+  let values = [], cursor = 0, closed = 0;
+  const E = (tag, props, ...children) => ({ tag, props, children });
+  const ctx = vm.createContext({ E, D: (cls, ...children) => E('div', { className: cls }, ...children), S: () => null,
+    React: { useId: () => 'gate-date-label-test' }, useRef: () => ({ current: null }),
+    useState(initial) { const i = cursor++; if (!(i in values)) values[i] = initial; return [values[i], value => values[i] = value]; },
+    useFormGuard: p => ({ close: p.close, saved() {} }), todayKey: () => '2026-12-03', gateQrHint: () => '',
+    Modal: 'Modal', Btn: 'Btn', Icon: 'Icon', Field: 'Field', SwordQrSeal: 'SwordQrSeal', INPUT: '', T1: '', T3: '' });
+  vm.runInContext(html.slice(html.indexOf('  function GateQrModal('), html.indexOf('  /* ---------------- venue page')), ctx);
+  const p = { modal: { type: 'gateQr', date: '2026-12-25' }, events: [], venues: [], isAdmin: false, close: () => closed++ };
+  function flatten(node) {
+    if (Array.isArray(node)) return node.flatMap(flatten);
+    return node && typeof node === 'object' ? [node, ...flatten(node.children)] : [];
+  }
+  function render() { cursor = 0; const modal = ctx.GateQrModal(p); return { modal, nodes: flatten(modal) }; }
+  let view = render();
+  assert.equal(view.modal.props.className, 'gate-qr-modal');
+  const input = view.nodes.find(n => n.tag === 'input' && n.props.type === 'date');
+  const label = view.nodes.find(n => n.tag === 'label');
+  assert.ok(input.props.id); assert.equal(label.props.htmlFor, input.props.id);
+  assert.ok(label.children.includes('指定通行日期')); assert.equal(input.props.value, '2026-12-25');
+  input.props.onChange({ target: { value: '2027-01-15' } });
+  view = render(); assert.equal(view.nodes.find(n => n.tag === 'input').props.value, '2027-01-15');
+  assert.match(view.modal.props.sub, /2027-01-15/);
+  view.nodes.find(n => n.tag === 'Btn' && n.children.includes('今日')).props.onClick();
+  view = render(); assert.equal(view.nodes.find(n => n.tag === 'input').props.value, '2026-12-03');
+  view.modal.props.footer.find(n => n?.props.key === 'c').props.onClick(); assert.equal(closed, 1);
 });
 
 test('備份下載建立 JSON 檔並釋放暫存網址，失敗時不產生檔案且可重試', async () => {
