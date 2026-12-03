@@ -462,6 +462,9 @@
   .event-section-links { display:flex; gap:8px; margin-bottom:16px; }
   .event-section-links .btn { flex:1; min-height:44px; }
   .roster-search { position:relative; margin-bottom:12px; }
+  .roster-search input { padding-left:44px; padding-right:56px; }
+  .roster-search-clear { position:absolute; right:4px; top:50%; transform:translateY(-50%); display:flex; }
+  .roster-search-clear .btn { width:44px; height:44px; }
   .roster-search input::-webkit-search-cancel-button { -webkit-appearance:none; }
   .event-calendar-section { margin-top:24px; }
   .event-info-grid>div{min-width:0}
@@ -3432,9 +3435,9 @@
 
             roster.length ? D('roster-search',
               D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name:'Search', size:15 })),
-              E('input', { type:'search', value:rosterQuery, 'aria-label':'搜尋活動名單暱稱', placeholder:'搜尋名單暱稱…', autoComplete:'off', enterKeyHint:'search', className:INPUT + ' pl-11 pr-12',
+              E('input', { type:'search', value:rosterQuery, 'aria-label':'搜尋活動名單暱稱', placeholder:'搜尋名單暱稱…', autoComplete:'off', enterKeyHint:'search', className:INPUT,
                 onChange:function (e) { setRosterQuery(e.target.value); setRosterPage(1); } }),
-              rosterQuery ? D('absolute right-1 top-1/2 -translate-y-1/2', E(Btn, { variant:'ghost', size:'icon', icon:'X', ariaLabel:'清除名單搜尋', onClick:function () { setRosterQuery(''); setRosterPage(1); } })) : null) : null,
+              rosterQuery ? D('roster-search-clear', E(Btn, { variant:'ghost', size:'icon', icon:'X', ariaLabel:'清除名單搜尋', onClick:function () { setRosterQuery(''); setRosterPage(1); } })) : null) : null,
 
             roster.length ? D('roster-filter mb-3 flex flex-wrap items-center justify-between gap-3',
               D('flex flex-wrap gap-1.5', [['all', '全部', searchView.length], ['going', '入陣', searchView.filter(function (r) { return r.status === 'going'; }).length], ['maybe', '觀望', searchView.filter(function (r) { return r.status === 'maybe'; }).length], ['wait', '候補', searchView.filter(function (r) { return r.status === 'wait'; }).length]].map(function (x) {
