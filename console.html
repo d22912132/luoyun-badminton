@@ -5998,7 +5998,7 @@
     var sh = useState(0), shake = sh[0], setShake = sh[1];
     async function go() { if (await p.login(acc, pin, name, token)) p.close(); else setShake(function (x) { return x + 1; }); }
     return E(Modal, {
-      title: p.needsSetup ? '建立掌門帳號' : '入殿', sub: '之後每一筆修改都會記在你名下', onClose: p.close,
+      title: p.needsSetup ? '建立掌門帳號' : '入殿', sub: '異動皆記於你名下', onClose: p.close,
       footer: [
         E(Btn, { key: 'c', variant: 'ghost', onClick: p.close }, '取消'),
         E(Btn, { key: 'o', variant: 'primary', icon: 'LogIn', onClick: go, disabled: !acc.trim() || !pin || (p.needsSetup && (!name.trim() || !token.trim() || !validPassword(pin))) }, '入殿')
