@@ -49,7 +49,8 @@ test('shared club: authentication, permissions, persistence, validation and conf
   await t.test('background assets support GET and HEAD without exposing other files', async () => {
     for (const name of ['yunmeng-mountains-v1.webp', 'yunmeng-mountains-small-v1.webp',
         'yunmeng-dark-v1.jpg', 'yunmeng-dark-small-v1.jpg',
-        'yunmeng-light-v1.jpg', 'yunmeng-light-small-v1.jpg']) {
+        'yunmeng-light-v1.jpg', 'yunmeng-light-small-v1.jpg',
+        'yunmeng-dark-v1.webp', 'yunmeng-light-small-v1.webp']) {
       const path = '/assets/' + name;
       const image = await fetch(base + path);
       assert.equal(image.status, 200);

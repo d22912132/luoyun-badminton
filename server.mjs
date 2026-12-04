@@ -34,7 +34,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
   const bgNames = [
     'yunmeng-mountains-v1.webp', 'yunmeng-mountains-small-v1.webp',
     'yunmeng-dark-v1.jpg', 'yunmeng-dark-small-v1.jpg',
-    'yunmeng-light-v1.jpg', 'yunmeng-light-small-v1.jpg'
+    'yunmeng-light-v1.jpg', 'yunmeng-light-small-v1.jpg',
+    'yunmeng-dark-v1.webp', 'yunmeng-dark-small-v1.webp',
+    'yunmeng-light-v1.webp', 'yunmeng-light-small-v1.webp'
   ];
   const backgrounds = new Map(bgNames.map(name => ['/assets/' + name, readFileSync(resolve(root, 'public/assets', name))]));
   const gateQr = readFileSync(resolve(root, 'public/gate-qr.png'));

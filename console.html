@@ -18,9 +18,11 @@
 <link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <script>
+  /* 靈氣特效等級：完整／精簡／關閉；未自選時，系統要求減少動態就預設關閉 */
+  (function(){try{var f=localStorage.getItem('luoyun-fx');if(f!=='full'&&f!=='lite'&&f!=='off')f=matchMedia('(prefers-reduced-motion: reduce)').matches?'off':'full';document.documentElement.dataset.fx=f;}catch(e){document.documentElement.dataset.fx='full';}})();
   (function(){try{var p=(new URLSearchParams(location.search)).get('theme');var t=p||localStorage.getItem('luoyun-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}})();
   /* 背景仙山圖：依主題與螢幕寬度（與 body::before 的 640px media query 一致）提早預載，小螢幕只抓 small 版。 */
-  (function(){try{var l=document.createElement('link');l.rel='preload';l.as='image';l.href='/assets/yunmeng-'+(document.documentElement.dataset.theme==='light'?'light':'dark')+(matchMedia('(max-width: 640px)').matches?'-small':'')+'-v1.jpg';document.head.appendChild(l);}catch(e){}})();
+  (function(){try{var w=window.CSS&&CSS.supports&&CSS.supports('background-image',"image-set(url('x.webp') type('image/webp'))");var l=document.createElement('link');l.rel='preload';l.as='image';l.href='/assets/yunmeng-'+(document.documentElement.dataset.theme==='light'?'light':'dark')+(matchMedia('(max-width: 640px)').matches?'-small':'')+'-v1.'+(w?'webp':'jpg');if(w)l.type='image/webp';document.head.appendChild(l);}catch(e){}})();
 </script>
 <!-- 標題字型不阻塞管理後台首次繪製；慢網路時維持既有 serif fallback。 -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&display=optional">
@@ -28,10 +30,8 @@
 <link rel="stylesheet" href="/tailwind.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
-<!-- 圖示與入殿劍陣函式庫只在 render / 動畫時讀取 window.*；defer 會在 DOMContentLoaded（即 start()）前依序執行完畢，不阻塞首次解析。 -->
+<!-- 圖示函式庫只在 render 時讀取 window.lucide；入殿劍陣用的 three.js／GSAP 改由 loadRitualLibs() 在需要儀式時才載入。 -->
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@1.41.0/dist/umd/lucide.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <!-- 門禁 QR 飛劍劍陣；jsQR 只在打開門禁彈窗時才延遲載入。 -->
 <script defer src="/sword-qr.js?v=20261026-continuous"></script>
 
@@ -78,15 +78,16 @@
     --hair-2:#6E897B;
     --sheen:rgba(235,251,242,.07);
 
-    /* 同一組墨玉／宣紙材質；內容保持不透明，山水留在卡片之間。 */
-    --surface-start:#182C30;
-    --surface-end:#142428;
-    --surface-hover-start:#1D3436;
-    --surface-hover-end:#182C30;
+    /* 同一組墨玉／宣紙材質；內容保持不透明，山水留在卡片之間。
+       深色卡片比背景遮罩亮一階、內嵌區再暗一階，層次不只靠髮絲邊。 */
+    --surface-start:#1C3337;
+    --surface-end:#172A2E;
+    --surface-hover-start:#1F383B;
+    --surface-hover-end:#1A2F32;
     --inset-start:#112226;
     --inset-end:#0E1C20;
     --field-bg:#102125;
-    --header-bg:rgba(14,28,32,.97);
+    --header-bg:rgba(14,28,32,.97);--bar-solid:rgb(14,28,32);
     --frame-edge:rgba(184,159,101,.38);
     --shadow-card:0 10px 30px -22px rgba(0,0,0,.65);
     --shadow-hover:0 16px 36px -24px rgba(0,0,0,.7);
@@ -105,13 +106,53 @@
     --court-line: rgba(255, 255, 255, 0.85);
     --court-line-sub: rgba(255, 255, 255, 0.55);
 
-    --ease:cubic-bezier(.32,.72,0,1);
+    /* ---------- 語意 token：元件只引用這一層，淺色主題只覆寫這一層 ---------- */
+    --text-1:var(--mist-1);
+    --text-2:var(--mist-2);
+    --text-3:var(--mist-3);
+    --accent:#9BC3AE;
+    --accent-hi:#A8CFBA;
+    --accent-lo:#6E9E88;
+    --on-accent:#08120E;
+    --accent-soft:rgba(155,195,174,.11);
+    --accent-line:rgba(155,195,174,.30);
+    --accent-glow:rgba(110,158,136,.85);
+    --veil:rgba(228,235,232,.05);
+    --veil-strong:rgba(228,235,232,.08);
+    /* 狀態色與裝飾金分開：觀望偏琥珀，玄金只留給門禁、掌門、額滿與金框 */
+    --status-going:#A8D4BE;
+    --status-maybe:#E6B567;
+    --status-wait:#B7A8DA;
+    --status-going-hi:rgba(155,195,174,.22);--status-going-lo:rgba(155,195,174,.07);--status-going-br:rgba(155,195,174,.30);--status-going-gl:rgba(155,195,174,.6);
+    --status-maybe-hi:rgba(230,181,103,.22);--status-maybe-lo:rgba(230,181,103,.07);--status-maybe-br:rgba(230,181,103,.34);--status-maybe-gl:rgba(230,181,103,.55);
+    --status-wait-hi:rgba(183,168,218,.24);--status-wait-lo:rgba(183,168,218,.07);--status-wait-br:rgba(183,168,218,.34);--status-wait-gl:rgba(183,168,218,.55);
+    --danger:var(--cinnabar);
+    --ceremony:var(--gold);
+    --surface-overlay:#132529;
+    --focus-ring:rgba(168,212,190,.85);
+
+    /* ---------- 動效 token：頻率越高，動畫越輕 ---------- */
+    --dur-instant:100ms;
+    --dur-fast:160ms;
+    --dur-base:240ms;
+    --dur-slow:360ms;
+    --dur-ceremony:900ms;
+    --ease-out:cubic-bezier(.22,1,.36,1);
+    --ease-in:cubic-bezier(.4,0,1,1);
+    --ease-in-out:cubic-bezier(.65,0,.35,1);
+    --ease:var(--ease-out);
+
+    --header-h:72px;
+    --sticky-top:72px;
     color-scheme: dark;
   }
 
   *{ box-sizing:border-box }
-  button:focus-visible,a:focus-visible{outline:2px solid var(--jade-300);outline-offset:3px}
+  /* 焦點框只定義一次，深淺色都由 --focus-ring 決定 */
+  button:focus-visible,a:focus-visible,[tabindex]:focus-visible,summary:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
   @media(max-width:640px),(max-width:1023px) and (max-height:500px){button,a.btn{min-height:44px;touch-action:manipulation} .btn,.theme-toggle,.roster-status-switch button{min-width:44px;min-height:44px} input{font-size:16px!important}}
+  /* 手機中文內文 15px；說明文字最小 13px */
+  @media(max-width:640px){:root{--type-body:15px;--type-meta:13.5px;--type-caption:13px}}
   html,body{ background:var(--ink-0); }
   body{
     margin:0; color:var(--mist-2);
@@ -125,20 +166,21 @@
   body::before{
     content:""; position:fixed; inset:0; z-index:-2; pointer-events:none;
     background:url('/assets/yunmeng-dark-v1.jpg') center center / cover no-repeat;
+    background-image:image-set(url('/assets/yunmeng-dark-v1.webp') type('image/webp'),url('/assets/yunmeng-dark-v1.jpg') type('image/jpeg'));
   }
   /* 中央壓低對比，山景從兩側與卡片間透出。圖片失敗時仍有原本墨玉底色。 */
   body::after{
     content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
-    background:linear-gradient(180deg,rgba(6,17,20,.58),rgba(6,17,20,.74)),
-      radial-gradient(ellipse at 50% 48%,rgba(6,17,20,.66),transparent 82%);
+    background:linear-gradient(180deg,rgba(6,17,20,.5),rgba(6,17,20,.68)),
+      radial-gradient(ellipse at 50% 48%,rgba(6,17,20,.72),transparent 78%);
   }
   @media(max-width:640px){
-    body::before{background-image:url('/assets/yunmeng-dark-small-v1.jpg');background-position:22% center}
+    body::before{background-image:url('/assets/yunmeng-dark-small-v1.jpg');background-image:image-set(url('/assets/yunmeng-dark-small-v1.webp') type('image/webp'),url('/assets/yunmeng-dark-small-v1.jpg') type('image/jpeg'));background-position:22% center}
   }
   /* 進場只動 opacity/transform（合成層），不再逐幀模糊整個頁面容器。 */
-  @keyframes sect-arrive{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes sect-arrive{from{opacity:0}to{opacity:1}}
   @keyframes jade-seal{0%{box-shadow:0 0 0 0 rgba(155,195,174,.0)}45%{box-shadow:0 0 0 8px rgba(155,195,174,.16),0 0 26px rgba(155,195,174,.18)}100%{box-shadow:0 0 0 15px rgba(155,195,174,0),0 0 10px rgba(155,195,174,0)}}
-  .sect-enter{animation:sect-arrive .64s var(--ease) both}.seal-toast{animation:jade-seal 1.1s var(--ease) both}
+  .sect-enter{animation:sect-arrive .36s var(--ease-out) both}.seal-toast{animation:jade-seal 1.1s var(--ease) both}
 
   /* 絹紋顆粒：固定層，破除數位平面感 */
   .grain{
@@ -162,7 +204,7 @@
   .site-header{background:var(--header-bg)!important;border-color:var(--hair)}
   .filter-tab{background-color:var(--surface-end)!important}
   .filter-tab[aria-pressed="true"]{border-color:var(--hair-2)!important}
-  .form-control{font-size:16px;line-height:1.5;background:var(--field-bg);color:var(--mist-1);border:1px solid var(--hair-2);border-radius:var(--radius-inset)}
+  .form-control{font-size:16px;line-height:1.5;background:var(--field-bg);color:var(--mist-1);border:1px solid var(--hair-2);border-radius:var(--radius-inset);transition:border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out)}
   .form-control:focus{border-color:var(--jade-300);box-shadow:0 0 0 3px color-mix(in srgb,var(--jade-500) 20%,transparent)}
   input::placeholder,textarea::placeholder{color:var(--mist-3);opacity:1}
 
@@ -184,15 +226,16 @@
     border-radius:var(--radius-card);
     box-shadow:inset 0 1px 0 var(--sheen),var(--shadow-card);
   }
+  /* hover 只換邊框與陰影，不換背景漸層；160ms 內完成 */
   .surface-hover{
-    transition:transform .5s var(--ease), border-color .5s var(--ease), box-shadow .5s var(--ease), background .5s var(--ease);
+    transition:transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
   }
   .surface-hover:hover{
     transform:translateY(-2px);
     border-color:var(--hair-2);
-    background:linear-gradient(180deg,var(--surface-hover-start),var(--surface-hover-end));
     box-shadow:inset 0 1px 0 var(--sheen),var(--shadow-hover);
   }
+  @media(hover:none){.surface-hover:hover{transform:none}}
   .glass{
     background:linear-gradient(180deg,var(--surface-start),var(--surface-end));
     border:1px solid var(--hair);
@@ -241,7 +284,7 @@
     border-radius:10px; padding:.42rem .62rem;
     font-size:var(--type-meta); font-weight:500; color:var(--mist-3);
     background:transparent; border:1px solid transparent;
-    transition:color .45s var(--ease), background .45s var(--ease), border-color .45s var(--ease), box-shadow .45s var(--ease);
+    transition:color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
   }
   .seg > button:hover{ color:var(--mist-1); background:rgba(228,235,232,.045); }
   .seg > button[data-on="1"]{
@@ -250,17 +293,16 @@
     border-color:var(--tone-br, rgba(155,195,174,.28));
     box-shadow:inset 0 1px 0 rgba(255,255,255,.14), 0 0 16px -6px var(--tone-gl, rgba(155,195,174,.55));
   }
-  .roster-status-switch{background:rgba(6,10,12,.34);border-color:var(--hair)}
+  /* 出席狀態切換：三格等寬，選中底色是一塊用 transform 滑動的指示塊，顏色全由狀態 token 決定 */
+  .roster-status-switch{position:relative;display:inline-grid;gap:0;grid-template-columns:repeat(3,minmax(0,1fr));background:rgba(6,10,12,.34);border-color:var(--hair);isolation:isolate}
+  .roster-status-switch>.seg-indicator{position:absolute;z-index:-1;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / 3);border-radius:9px;border:1px solid var(--tone-br);background:linear-gradient(180deg,var(--tone-hi),var(--tone-lo));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 0 16px -6px var(--tone-gl);transform:translateX(calc(var(--idx,0) * 100%));transition:transform var(--dur-base) var(--ease-in-out),background var(--dur-base) var(--ease-out),border-color var(--dur-base) var(--ease-out),box-shadow var(--dur-base) var(--ease-out)}
+  .roster-status-switch>button{text-align:center}
+  .roster-status-switch>button[data-on="1"]{color:var(--tone);background:transparent;border-color:transparent;box-shadow:none}
   html[data-theme="light"] .roster-status-switch{background:rgba(71,96,81,.13);border-color:rgba(61,101,85,.19);box-shadow:inset 0 1px 0 rgba(255,255,255,.62)}
   html[data-theme="light"] .roster-status-switch>button{color:var(--mist-3)}
   html[data-theme="light"] .roster-status-switch>button:hover{color:#365F4E;background:rgba(61,101,85,.08)}
-  html[data-theme="light"] .roster-status-switch>button[data-on="1"]{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 4px 10px -8px rgba(38,75,56,.48)}
-  html[data-theme="light"] .roster-status-switch>button[data-status="going"][data-on="1"]{color:#1F6B55;background:linear-gradient(180deg,rgba(121,180,149,.34),rgba(76,140,109,.18));border-color:rgba(50,119,86,.34)}
-  html[data-theme="light"] .roster-status-switch>button[data-status="maybe"][data-on="1"]{color:#80631F;background:linear-gradient(180deg,rgba(224,195,112,.34),rgba(201,169,97,.17));border-color:rgba(151,111,30,.32)}
-  html[data-theme="light"] .roster-status-switch>button[data-status="wait"][data-on="1"]{color:#65527F;background:linear-gradient(180deg,rgba(183,166,214,.36),rgba(158,143,192,.17));border-color:rgba(111,89,148,.30)}
-  html[data-theme="light"] .roster-status-switch>button[data-status="going"][data-on="1"] span{background:#1F6B55!important}
-  html[data-theme="light"] .roster-status-switch>button[data-status="maybe"][data-on="1"] span{background:#80631F!important}
-  html[data-theme="light"] .roster-status-switch>button[data-status="wait"][data-on="1"] span{background:#65527F!important}
+  html[data-theme="light"] .roster-status-switch>button[data-on="1"]{color:var(--tone);font-weight:600}
+  html[data-theme="light"] .roster-status-switch>.seg-indicator{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 4px 10px -8px rgba(38,75,56,.48)}
 
   /* ---------- 境界徽章：細邊 + 頂緣反光 ---------- */
   .tier{
@@ -356,20 +398,28 @@
   .office-crimson{--office-a:#8A342B;--office-b:#FFD8C2;--office-c:#DF7665;--office-text:#FFE0D4;--office-glow:rgba(235,120,102,.8);--office-speed:14s;--office-sheen:7s}
   @keyframes office-border{to{--office-angle:360deg}}@keyframes office-aura{50%{opacity:.48}}@keyframes office-sheen{0%,66%{transform:translateX(-145%);opacity:0}76%{opacity:.76}100%{transform:translateX(145%);opacity:0}}
 
-  .theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-width:40px;height:40px;padding:0 .7rem;border-radius:999px;border:1px solid var(--hair-2);background:rgba(228,235,232,.035);color:var(--mist-2);font:600 var(--type-meta) 'Noto Sans TC',sans-serif;cursor:pointer;transition:color .24s var(--ease),border-color .24s var(--ease),background .24s var(--ease),transform .24s var(--ease)}.theme-toggle:hover{color:var(--jade-100);border-color:rgba(155,195,174,.34);background:rgba(155,195,174,.09);transform:translateY(-1px)}
+  .theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-width:40px;height:40px;padding:0 .7rem;border-radius:999px;border:1px solid var(--hair-2);background:rgba(228,235,232,.035);color:var(--mist-2);font:600 var(--type-meta) 'Noto Sans TC',sans-serif;cursor:pointer;transition:color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-out)}.theme-toggle:hover{color:var(--jade-100);border-color:rgba(155,195,174,.34);background:rgba(155,195,174,.09);transform:translateY(-1px)}
 
   html[data-theme="light"]{--ink-0:#EEE9DF;--ink-1:#FFFCF5;--ink-2:#E6ECDD;--mist-1:#172E23;--mist-2:#354C3E;--mist-3:#4F6455;--jade-100:#1A503B;--jade-300:#246447;--jade-500:#39785C;--jade-700:#144232;--jade-900:#DBE2D6;--gold:#76511D;--gold-dim:#604012;--cinnabar:#9E2C1E;--cinnabar-dim:#781E13;--amethyst:#4A356E;--hair:#CCD6C7;--hair-2:#7C8E7C;--sheen:rgba(255,252,244,.82);--court-line:rgba(255,255,255,.94);--court-line-sub:rgba(255,255,255,.68);--male-text:#164556;--male-border:rgba(22,69,86,.36);--male-high:rgba(55,125,147,.22);--male-low:rgba(55,125,147,.09);--female-text:#6E2E44;--female-border:rgba(110,46,68,.34);--female-high:rgba(165,89,114,.21);--female-low:rgba(165,89,114,.08);
     --surface-start:#FFFDF8;--surface-end:#FAF7F0;
     --surface-hover-start:#F6FAF2;--surface-hover-end:#EEF4E8;
     --inset-start:#F0F4EC;--inset-end:#E8EEE3;--field-bg:#FFFEF9;
-    --header-bg:rgba(250,247,240,.98);--frame-edge:rgba(118,81,29,.32);
+    --header-bg:rgba(250,247,240,.98);--bar-solid:rgb(250,247,240);--frame-edge:rgba(118,81,29,.32);
     --shadow-card:0 10px 30px -22px rgba(55,77,52,.22);
     --shadow-hover:0 16px 36px -24px rgba(55,77,52,.28);
+    --accent:#2F6F55;--accent-hi:#3E8768;--accent-lo:#28634B;--on-accent:#F8FBF6;
+    --accent-soft:rgba(47,111,85,.09);--accent-line:rgba(47,111,85,.32);--accent-glow:rgba(40,99,75,.42);
+    --veil:rgba(61,101,85,.06);--veil-strong:rgba(61,101,85,.10);
+    --status-going:#1F6B55;--status-maybe:#80631F;--status-wait:#65527F;
+    --status-going-hi:rgba(121,180,149,.34);--status-going-lo:rgba(76,140,109,.18);--status-going-br:rgba(50,119,86,.34);--status-going-gl:rgba(50,119,86,.22);
+    --status-maybe-hi:rgba(224,195,112,.34);--status-maybe-lo:rgba(201,169,97,.17);--status-maybe-br:rgba(151,111,30,.32);--status-maybe-gl:rgba(151,111,30,.2);
+    --status-wait-hi:rgba(183,166,214,.36);--status-wait-lo:rgba(158,143,192,.17);--status-wait-br:rgba(111,89,148,.30);--status-wait-gl:rgba(111,89,148,.2);
+    --surface-overlay:#FFFDF8;--focus-ring:rgba(31,107,85,.78);
     color-scheme:light
   }
-  html[data-theme="light"] body::before{background-image:url('/assets/yunmeng-light-v1.jpg')}
+  html[data-theme="light"] body::before{background-image:url('/assets/yunmeng-light-v1.jpg');background-image:image-set(url('/assets/yunmeng-light-v1.webp') type('image/webp'),url('/assets/yunmeng-light-v1.jpg') type('image/jpeg'))}
   html[data-theme="light"] body::after{background:linear-gradient(180deg,rgba(243,237,224,.58),rgba(235,229,212,.74)),radial-gradient(ellipse at 50% 48%,rgba(247,242,231,.82),transparent 85%)}
-  @media(max-width:640px){html[data-theme="light"] body::before{background-image:url('/assets/yunmeng-light-small-v1.jpg');background-position:22% center}}
+  @media(max-width:640px){html[data-theme="light"] body::before{background-image:url('/assets/yunmeng-light-small-v1.jpg');background-image:image-set(url('/assets/yunmeng-light-small-v1.webp') type('image/webp'),url('/assets/yunmeng-light-small-v1.jpg') type('image/jpeg'));background-position:22% center}}
   html[data-theme="light"] .grain{opacity:.018;mix-blend-mode:multiply}
   html[data-theme="light"] .eyebrow{background:linear-gradient(180deg,rgba(30,102,78,.15),rgba(30,102,78,.06));border-color:rgba(30,102,78,.28);color:var(--jade-100)}
   html[data-theme="light"] .level-badge,html[data-theme="light"] .realm-badge{background:linear-gradient(180deg,rgba(252,248,240,.98),rgba(239,231,216,.98)) padding-box,conic-gradient(from var(--level-realm-angle,0deg),var(--realm-a),var(--realm-b),var(--realm-c),var(--realm-a)) border-box;text-shadow:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 4px 12px -4px rgba(45,68,55,.22)}
@@ -412,8 +462,8 @@
   html[data-theme="light"] .theme-toggle{background:var(--inset-start)}
   html[data-theme="light"] .flow{background:rgba(34,83,62,.1);box-shadow:inset 0 1px 2px rgba(30,70,54,.14)}
   .modal-footer{background:var(--inset-end)!important}
-  html[data-theme="light"] .modal-footer .btn:not([class*="primary"]):not([class*="dangerSolid"]){color:var(--mist-1)!important;font-weight:600}
-  html[data-theme="light"] .modal-footer .btn:not([class*="primary"]):not([class*="dangerSolid"]):hover{color:var(--jade-300)!important;background:rgba(61,101,85,.08)!important}
+  html[data-theme="light"] .modal-footer .btn:not(.btn-primary):not(.btn-danger-solid){color:var(--mist-1);font-weight:600}
+  html[data-theme="light"] .modal-footer .btn-ghost:hover,html[data-theme="light"] .modal-footer .btn-outline:hover{color:var(--jade-300);background:var(--veil)}
 
   /* ---------- 靈力槽 ---------- */
   .flow{height:7px;border-radius:999px;background:rgba(228,235,232,.06);overflow:hidden;box-shadow:inset 0 1px 2px rgba(0,0,0,.34)}
@@ -436,7 +486,22 @@
   }
 
   /* ---------- 按鈕物理感與靈氣波紋微動態 (Auric Ripple) ---------- */
-  .btn{ position:relative; overflow:hidden; white-space:nowrap; transition:transform .45s var(--ease), background .45s var(--ease), border-color .45s var(--ease), box-shadow .45s var(--ease), color .45s var(--ease); }
+  /* 按鈕：按壓 100ms、色彩 160ms；六種語意變體只引用 token，淺色主題不需逐一覆寫 */
+  .btn{ position:relative; overflow:hidden; white-space:nowrap; transition:transform var(--dur-instant) var(--ease-out), background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+  .btn-primary{color:var(--on-accent);font-weight:600;background:linear-gradient(180deg,var(--accent-hi) 0%,var(--accent-lo) 100%);box-shadow:0 10px 28px -14px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,.35)}
+  .btn-primary:hover{box-shadow:0 14px 34px -12px var(--accent-glow),inset 0 1px 0 rgba(255,255,255,.45)}
+  .btn-outline{color:var(--text-1);border:1px solid var(--hair-2);background:linear-gradient(180deg,var(--veil),transparent)}
+  .btn-outline:hover{border-color:var(--accent-line);background:linear-gradient(180deg,var(--accent-soft),transparent)}
+  .btn-ghost{color:var(--text-3)}
+  .btn-ghost:hover{color:var(--text-1);background:var(--veil)}
+  .btn-soft{color:var(--ceremony);border:1px solid rgba(201,169,97,.26);background:linear-gradient(180deg,rgba(201,169,97,.13),rgba(201,169,97,.04))}
+  .btn-soft:hover{border-color:rgba(201,169,97,.42)}
+  .btn-danger{color:var(--danger);border:1px solid rgba(208,122,108,.26);background:linear-gradient(180deg,rgba(208,122,108,.12),rgba(208,122,108,.03))}
+  .btn-danger:hover{border-color:rgba(208,122,108,.44)}
+  .btn-danger-solid{color:#1A0908;font-weight:600;background:linear-gradient(180deg,#E0958A 0%,#B85446 100%);box-shadow:0 10px 26px -14px rgba(208,122,108,.9),inset 0 1px 0 rgba(255,255,255,.3)}
+  html[data-theme="light"] .btn-soft{border-color:rgba(118,81,29,.3);background:linear-gradient(180deg,rgba(201,169,97,.2),rgba(201,169,97,.07))}
+  html[data-theme="light"] .btn-danger{border-color:rgba(158,44,30,.3)}
+  html[data-theme="light"] .btn-danger-solid{color:#FFF8F5;background:linear-gradient(180deg,#B84A3A 0%,#8E2D1F 100%)}
   .btn > svg { flex-shrink: 0; }
   .header-tools, .header-secondary { display: flex; align-items: center; gap: 8px; }
   .header-tools { position: relative; }
@@ -532,12 +597,12 @@
     .venue-name,.venue-address{overflow-wrap:anywhere}
   }
   @media(max-width:359px){.event-stats svg{display:none}}
-  .btn:active:not(:disabled){ transform:scale(.975); }
+  .btn:active:not(:disabled){ transform:scale(.97); }
   .btn:not(.qi)::after, .theme-toggle::after {
     content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
     background: radial-gradient(circle at center, rgba(155, 195, 174, 0.35) 0%, rgba(155, 195, 174, 0) 70%);
     opacity: 0; transform: scale(0.3);
-    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s ease-out;
+    transition: transform var(--dur-slow) var(--ease-out), opacity var(--dur-slow) var(--ease-out);
   }
   .btn:not(.qi):active::after, .theme-toggle:active::after {
     opacity: 1; transform: scale(1.6); transition: 0s;
@@ -550,9 +615,10 @@
     content:""; position:absolute; inset:0; pointer-events:none;
     background:linear-gradient(112deg, transparent 34%, rgba(255,255,255,.16) 50%, transparent 66%);
     transform:translateX(-140%);
-    transition:transform .95s var(--ease);
+    transition:transform .7s var(--ease-out);
   }
   .qi:hover::after{ transform:translateX(140%); }
+  @media(hover:none){.qi::after{display:none}}
   /* 仙門朱砂金印印章 (Talisman Seal Stamp) */
   .card-stamp {
     position: absolute; right: 1.25rem; top: 1.25rem; pointer-events: none;
@@ -569,13 +635,9 @@
   .nub{
     width:22px; height:22px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center;
     background:rgba(10,16,19,.18); margin-right:-.35rem;
-    transition:transform .5s var(--ease), background .5s var(--ease);
+    transition:transform var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out);
   }
   .group\/btn:hover .nub{ transform:translate(2px,-1px); background:rgba(10,16,19,.3); }
-
-  button:focus-visible, a:focus-visible, [tabindex]:focus-visible{
-    outline:2px solid rgba(155,195,174,.8); outline-offset:2px;
-  }
 
   input,select,textarea{ color:var(--mist-1); }
   input::placeholder,textarea::placeholder{ color:var(--mist-3); }
@@ -588,12 +650,11 @@
   .scroll-x::-webkit-scrollbar-thumb{ background:rgba(228,235,232,.14); border-radius:99px }
 
   .rise{animation:rise .32s var(--ease)}@keyframes rise{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}.toast-stack{position:fixed;right:max(1rem,env(safe-area-inset-right));top:max(1rem,env(safe-area-inset-top));z-index:60;display:grid;gap:.55rem;width:min(24rem,calc(100vw - 2rem));pointer-events:none}.toast-stack>*{pointer-events:auto}.skeleton{position:relative;overflow:hidden;background:rgba(228,235,232,.045)}.skeleton::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(228,235,232,.09),transparent);animation:skeleton-sheen 1.35s ease-in-out infinite}@keyframes skeleton-sheen{to{transform:translateX(100%)}}.login-shake{animation:login-shake .32s ease-in-out}@keyframes login-shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
-  .scroll-unfurl{position:relative;isolation:isolate;animation:scroll-unfurl .42s var(--ease) both}
-  .scroll-unfurl::before{content:"";position:absolute;z-index:3;left:0;top:-1px;width:42%;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--jade-300),var(--gold),transparent);filter:drop-shadow(0 0 7px rgba(155,195,174,.7));transform-origin:left;animation:meridian-reveal .48s var(--ease) both}.scroll-unfurl::after{content:"";position:absolute;z-index:-1;right:0;top:-2rem;width:17rem;height:7rem;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse,rgba(155,195,174,.15),transparent 68%);filter:blur(16px);animation:page-mist .5s var(--ease) both}
-  @keyframes scroll-unfurl{from{opacity:0;transform:translateY(13px) scale(.988);clip-path:inset(0 0 18% 0 round 18px)}to{opacity:1;transform:none;clip-path:inset(0 round 18px)}}@keyframes meridian-reveal{from{opacity:0;transform:scaleX(.05)}to{opacity:.75;transform:scaleX(1)}}@keyframes page-mist{from{opacity:0;transform:translateY(1rem)}to{opacity:.8;transform:none}}
-  .scroll-unfurl>div>*{animation:content-rise .34s var(--ease) both}.scroll-unfurl>div>*:nth-child(2){animation-delay:.04s}.scroll-unfurl>div>*:nth-child(3){animation-delay:.08s}.scroll-unfurl>div>*:nth-child(4){animation-delay:.12s}.scroll-unfurl>div>*:nth-child(5){animation-delay:.16s}.scroll-unfurl>div>*:nth-child(6){animation-delay:.2s}.scroll-unfurl>div>*:nth-child(n+7){animation-delay:.24s}
-  @keyframes content-rise{ from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
-  .nav-seal-active{position:relative;animation:nav-seal-in .3s var(--ease) both}.nav-seal-active::after{content:"";position:absolute;left:50%;bottom:-5px;width:34%;height:1px;border-radius:99px;background:linear-gradient(90deg,transparent,var(--gold),transparent);box-shadow:0 0 8px rgba(201,169,97,.65);transform:translateX(-50%)}@keyframes nav-seal-in{from{opacity:.75;transform:translateY(2px)}to{opacity:1;transform:none}}
+  /* 換頁屬於日常操作：220ms 淡入加 8px 上移，只在 key 改變（換分頁／換活動）時播放，輪詢重繪不會重播 */
+  .scroll-unfurl{position:relative;animation:page-in 220ms var(--ease-out) backwards}
+  @keyframes page-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  /* 分頁啟用線改用主色玉青，金色留給儀式與階級 */
+  .nav-seal-active{position:relative;animation:nav-seal-in var(--dur-base) var(--ease-out) both}.nav-seal-active::after{content:"";position:absolute;left:50%;bottom:-5px;width:34%;height:1px;border-radius:99px;background:linear-gradient(90deg,transparent,var(--accent),transparent);transform:translateX(-50%)}@keyframes nav-seal-in{from{opacity:.75;transform:translateY(2px)}to{opacity:1;transform:none}}
   .event-card{ position:relative; overflow:hidden; }
   .event-card::before{ content:""; position:absolute; inset:0; pointer-events:none; opacity:0; border-radius:inherit; background:linear-gradient(118deg,transparent 22%,rgba(155,195,174,.18) 48%,transparent 70%); transform:translateX(-115%); transition:opacity .25s var(--ease); }
   .event-card:hover::before{ opacity:1; animation:card-sheen .9s var(--ease); }
@@ -639,18 +700,20 @@
     position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
   }
   .ambient-qi-mote {
-    position: absolute; bottom: -20px; width: var(--qs, 4px); height: var(--qs, 4px);
-    border-radius: 50%; background: var(--qc, #9BC3AE);
-    box-shadow: 0 0 10px 2px var(--qc, rgba(155,195,174,.75));
-    opacity: 0; animation: ambientQiFloat var(--qd, 14s) ease-in-out var(--qdel, 0s) infinite;
+    position: absolute; bottom: -20px; width: var(--qi-size, 4px); height: var(--qi-size, 4px);
+    border-radius: 50%; background: var(--qi-color, #9BC3AE);
+    box-shadow: 0 0 10px 2px var(--qi-color, rgba(155,195,174,.75));
+    opacity: 0; animation: ambientQiFloat var(--qi-dur, 14s) ease-in-out var(--qi-del, 0s) infinite;
   }
   @keyframes ambientQiFloat {
     0% { opacity: 0; transform: translate3d(0, 0, 0) scale(.6); }
-    25% { opacity: var(--qo, .42); }
-    75% { opacity: var(--qo, .38); }
-    100% { opacity: 0; transform: translate3d(var(--qx, 30px), -92vh, 0) scale(1.25); }
+    25% { opacity: .42; }
+    75% { opacity: .38; }
+    100% { opacity: 0; transform: translate3d(var(--qi-drift, 30px), -92vh, 0) scale(1.25); }
   }
-  @media (max-width: 640px) { .ambient-qi-mote:nth-child(n+8) { display: none; } }
+  /* 手機與分頁隱藏時不跑環境微塵 */
+  @media (max-width: 640px) { .ambient-qi-layer { display: none; } }
+  html.is-page-hidden .ambient-qi-mote { animation-play-state: paused; }
   #cinematic-fx {
     position: fixed;
     top: 0;
@@ -985,7 +1048,14 @@
     .level-badge,.office-badge,.office-badge::before,.date-seal::after{animation:none}
     .level-badge-wrap .realm-tooltip{transition:none}
     .enter-ritual{display:none}
+    .ambient-qi-layer{display:none}
   }
+  /* 「靈氣特效：關閉」與系統減少動態相同，只留下瞬間的狀態變化 */
+  html[data-fx="off"] *,html[data-fx="off"] *::before,html[data-fx="off"] *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+  html[data-fx="off"] .qi::after,html[data-fx="off"] .event-card::before,html[data-fx="off"] .seal-toast::after,html[data-fx="off"] .level-badge::after,html[data-fx="off"] .office-badge::after,html[data-fx="off"] .flow>i::before,html[data-fx="off"] .flow>i::after,html[data-fx="off"] .skeleton::after,html[data-fx="off"] .ambient-qi-layer{display:none}
+  /* 「精簡」：保留日常與回饋，關掉環境循環 */
+  html[data-fx="lite"] .ambient-qi-layer{display:none}
+  html[data-fx="lite"] .flow>i::before,html[data-fx="lite"] .flow>i::after,html[data-fx="lite"] .date-seal.is-today::after{animation:none}
 
   /* ---------------- 仙門通行玉令動態特效 (Talisman & Scanner FX) ----------------
      只動 opacity / transform：外光暈固定，呼吸流光交給 ::after 的 opacity，
@@ -1085,6 +1155,206 @@
   @media (prefers-reduced-motion: reduce) {
     .talisman-frame::after, .talisman-scanner-beam { animation: none; }
   }
+
+  /* ================================================================
+     視覺重整：版面節奏、手機導覽與動畫分級（日常 ≤240ms／回饋 300–600ms／儀式可略過）
+     ================================================================ */
+  .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .field-label{font-size:14px;line-height:1.5;font-weight:500;color:var(--text-2)}
+
+  /* 頁首：眉標獨立一行，標題與主要動作底端對齊 */
+  .page-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px 16px;padding-bottom:28px}
+  .page-head-copy{min-width:0}
+  .page-head-copy>.eyebrow{display:flex;width:max-content;max-width:100%;margin-bottom:8px}
+  .page-head-sub{margin-top:10px}
+  .page-head-action{display:flex;align-items:center;gap:8px}
+  @media(max-width:479px){.page-head{grid-template-columns:minmax(0,1fr);padding-bottom:20px}.page-head-action>.btn{width:100%}}
+
+  /* 分段控制：單行、數量用小徽章 */
+  .seg-tabs{display:flex;width:max-content;max-width:100%;gap:2px;padding:4px;border:1px solid var(--hair);border-radius:14px;background:var(--inset-end);overflow-x:auto;scrollbar-width:none}
+  .seg-tabs::-webkit-scrollbar{display:none}
+  .seg-tabs>button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;min-height:40px;padding:0 14px;border:1px solid transparent;border-radius:10px;color:var(--text-3);font-size:var(--type-meta);font-weight:500;white-space:nowrap;transition:color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out)}
+  .seg-tabs>button:hover{color:var(--text-1)}
+  .seg-tabs>button[aria-pressed="true"]{color:var(--jade-100);background-color:var(--surface-start);border-color:var(--accent-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+  .seg-count{min-width:22px;padding:0 6px;border-radius:999px;background:var(--veil-strong);font-size:12px;font-weight:600;line-height:19px;text-align:center;font-variant-numeric:tabular-nums}
+  .seg-tabs>button[aria-pressed="true"] .seg-count,.chip[aria-pressed="true"] .seg-count{background:var(--accent-soft);color:var(--jade-100)}
+  @media(max-width:359px){.seg-tabs{width:100%}.seg-tabs>button{flex:1 1 0;min-width:0;padding:0 6px;gap:4px;font-size:13px}.seg-count{min-width:18px;padding:0 4px}}
+
+  /* 境界晶片：橫向捲動、不換行，邊緣漸層提示還有內容 */
+  .chip-row{display:flex;gap:6px;margin:0 -16px;padding:2px 16px 4px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:16px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 16px,#000 calc(100% - 28px),transparent)}
+  .chip-row::-webkit-scrollbar{display:none}
+  .chip{display:inline-flex;flex:0 0 auto;align-items:center;gap:6px;min-height:36px;padding:0 12px;scroll-snap-align:start;border:1px solid var(--hair);border-radius:999px;color:var(--text-3);font-size:var(--type-meta);white-space:nowrap;transition:color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out)}
+  .chip:hover{color:var(--text-1);border-color:var(--hair-2)}
+  .chip[aria-pressed="true"]{color:var(--jade-100);border-color:var(--accent-line);background-color:var(--accent-soft)}
+  .member-filters{display:grid;gap:12px}
+  @media(min-width:640px){.member-filters{grid-template-columns:minmax(0,1fr) auto;align-items:center}.member-filters>.chip-row{grid-column:1/-1;margin:0;padding-left:0;scroll-padding-inline:0;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}}
+  @media(max-width:640px){.chip{min-height:44px}}
+
+  /* 頭像角標表示性別，取代每列重複的「男／女」膠囊 */
+  .avatar{position:relative}
+  .avatar::after{content:"";position:absolute;right:-3px;bottom:-3px;width:11px;height:11px;border-radius:50%;border:2px solid var(--surface-end);background:var(--tc)}
+
+  /* 列表操作選單（details/summary，鍵盤與螢幕閱讀器可直接使用） */
+  .row-menu{position:relative}
+  .row-menu>summary{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:999px;color:var(--text-3);cursor:pointer;list-style:none;transition:color var(--dur-fast) var(--ease-out),background-color var(--dur-fast) var(--ease-out)}
+  .row-menu>summary::-webkit-details-marker{display:none}
+  .row-menu>summary:hover,.row-menu[open]>summary{color:var(--text-1);background:var(--veil-strong)}
+  .row-menu-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:188px;padding:6px;border:1px solid var(--hair-2);border-radius:16px;background:var(--surface-overlay);box-shadow:0 18px 40px -16px rgba(0,0,0,.6);transform-origin:top right;animation:menu-in var(--dur-fast) var(--ease-out) both}
+  .row-menu[data-up] .row-menu-pop{top:auto;bottom:calc(100% + 6px);transform-origin:bottom right}
+  html[data-theme="light"] .row-menu-pop{box-shadow:0 16px 34px -16px rgba(60,48,30,.38)}
+  .row-menu-item{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border-radius:10px;color:var(--text-1);font-size:var(--type-meta);text-align:left;white-space:nowrap}
+  .row-menu-item:hover,.row-menu-item:focus-visible{background:var(--veil-strong)}
+  .row-menu-item.is-danger{position:relative;margin-top:7px;color:var(--danger)}
+  .row-menu-item.is-danger::before{content:"";position:absolute;left:6px;right:6px;top:-4px;height:1px;background:var(--hair)}
+  @keyframes menu-in{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+  @media(max-width:640px){.row-menu>summary{width:44px;height:44px}}
+
+  /* 弟子卡：桌機三個圖示（除名與一般操作分開），手機只留編輯＋⋯ */
+  .member-actions .member-action-narrow{display:none}
+  .member-action-sep{width:1px;height:20px;margin:0 4px;background:var(--hair)}
+  .btn-ghost.btn-danger-ghost:hover{color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,transparent)}
+  @media(max-width:639px){
+    .member-card{grid-template-columns:16px 32px minmax(0,1fr) auto}
+    .member-actions{grid-column:auto;align-self:start;gap:4px}
+    .member-actions .member-action-wide{display:none}
+    .member-actions .member-action-narrow{display:block}
+  }
+
+  /* 日期印：星期整合進月份列；今天的場次才呼吸 */
+  .date-seal::after{animation:none;opacity:0}
+  .date-seal.is-today{box-shadow:0 0 0 1px var(--accent-line)}
+  .date-seal.is-today::after{animation:seal-breathe 4.8s ease-in-out infinite}
+  .date-seal-sub{margin-top:5px;font-size:12px;line-height:1.2;letter-spacing:.02em;white-space:nowrap;color:var(--text-3)}
+  .date-seal-today{position:absolute;top:-8px;left:50%;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:700;line-height:16px;letter-spacing:.06em;white-space:nowrap;transform:translateX(-50%)}
+
+  /* 空狀態：壓到 120–140px */
+  .empty-state{gap:8px;min-height:128px;padding:24px 20px}
+  .empty-state .empty-icon{width:44px;height:44px}
+  .empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:6px}
+  .empty-scroll::before,.empty-scroll::after{animation:none}
+
+  /* 活動詳情：工具列＋黏性段落列（目前段落由捲動位置標示） */
+  .event-detail-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:12px}
+  .event-toolbar-actions{display:flex;align-items:center;gap:6px}
+  .event-section-links{position:sticky;top:var(--sticky-top,0px);z-index:20;display:flex;gap:4px;margin:0 0 16px;padding:4px;border:1px solid var(--hair);border-radius:16px;background:var(--bar-solid);box-shadow:0 12px 26px -22px rgba(0,0,0,.7);transition:top var(--dur-base) var(--ease-out)}
+  .event-section-links .btn{flex:1;min-height:40px;border-radius:12px}
+  .event-section-links .btn[aria-current]{color:var(--jade-100);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
+  @media(max-width:640px){.event-section-links .btn{min-height:44px}}
+  .event-progress-label{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:8px}
+
+  /* 門規預設 4 條，其餘收合 */
+  .rule-more>summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-top:1px solid var(--hair);color:var(--jade-300);font-size:var(--type-meta);font-weight:500;cursor:pointer;list-style:none}
+  .rule-more>summary::-webkit-details-marker{display:none}
+  .rule-more>summary::after{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform var(--dur-fast) var(--ease-out)}
+  .rule-more[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+  .rule-more[open] .rule-more-closed,.rule-more:not([open]) .rule-more-open{display:none}
+  .rule-more>.rule{border-top:1px solid var(--hair)}
+
+  /* 洞府場館：自動填滿；只有一筆時改成橫向卡 */
+  .venue-grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+  @media(min-width:768px){
+    .venue-grid>.venue-card:only-child{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:28px;align-items:start}
+    .venue-grid>.venue-card:only-child>*{grid-column:1}
+    .venue-grid>.venue-card:only-child>.venue-stats{grid-column:2;grid-row:1 / span 4;margin-top:0}
+  }
+
+  /* 開團表單：分組、選填收合、即時摘要 */
+  .event-form-summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-bottom:20px;padding:10px 14px;border:1px solid var(--accent-line);border-radius:14px;background:var(--accent-soft);color:var(--text-1);font-size:var(--type-meta);font-weight:500}
+  .event-form-summary svg{color:var(--jade-300)}
+  .form-section{min-width:0;margin:0;padding:0;border:0}
+  .form-section+.form-section,.form-section+.form-fold{margin-top:22px;padding-top:20px;border-top:1px solid var(--hair)}
+  .form-section-title{margin:0 0 12px;padding:0;font:600 var(--type-meta) 'Noto Serif TC',Georgia,serif;letter-spacing:.12em;color:var(--jade-300)}
+  .form-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+  @media(min-width:640px){.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .form-span{grid-column:1/-1}
+  .form-fold{border:1px solid var(--hair);border-radius:16px;background:var(--inset-end)}
+  .form-section+.form-fold{border-top:1px solid var(--hair);padding-top:0}
+  .form-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:0 16px;cursor:pointer;list-style:none;color:var(--text-1);font-size:var(--type-meta);font-weight:600}
+  .form-fold>summary::-webkit-details-marker{display:none}
+  .form-fold>summary::after{content:"";flex:0 0 auto;width:8px;height:8px;border-right:1.5px solid var(--text-3);border-bottom:1.5px solid var(--text-3);transform:translateY(-2px) rotate(45deg);transition:transform var(--dur-fast) var(--ease-out)}
+  .form-fold[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+  .form-fold-hint{margin-left:auto;color:var(--text-3);font-size:12px;font-weight:500}
+  .form-fold-body{padding:4px 16px 16px}
+
+  /* 手機導覽：已登入時改成固定底部分頁列；頁首只剩一列，往下捲收起、往上捲出現 */
+  .site-header{transition:top var(--dur-base) var(--ease-out)}
+  /* 橫向手機（矮畫面）頁首較高，同樣往下捲收起 */
+  @media(min-width:768px) and (max-height:500px){html[data-header="hidden"] .site-header{top:-180px}}
+  @media(max-width:767px){
+    .site-header .site-header-row{padding-top:8px;padding-bottom:8px}
+    html[data-header="hidden"] .site-header{top:-96px}
+    .site-header .site-nav{position:fixed;z-index:45;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;max-width:none;margin:0;padding:6px max(8px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));overflow:visible;background:var(--bar-solid);border-top:1px solid var(--hair);box-shadow:0 -12px 28px -20px rgba(0,0,0,.6)}
+    .site-header .site-nav>button{flex-direction:column;justify-content:center;gap:3px;min-width:0;min-height:52px;padding:4px 2px;border-radius:14px;font-size:12px;line-height:1.2}
+    .site-header .site-nav>button svg{width:18px;height:18px}
+    .site-header .site-nav>.nav-seal-active::after{display:none}
+    @media(hover:none){.site-header .site-nav>button:not([aria-current]):hover{background:transparent;color:var(--mist-3)}}
+  }
+
+  /* Toast：桌機在頁首下方、對齊內容右緣；手機在底部（避開底部分頁列） */
+  .toast-stack{top:calc(var(--sticky-top,72px) + 12px);right:max(1rem,calc((100vw - 64rem) / 2 + 1.5rem));transition:top var(--dur-base) var(--ease-out)}
+  .toast-stack>.seal-toast{animation:toast-in 200ms var(--ease-out) both}
+  .toast-stack>.seal-toast.is-leaving{animation:toast-out 150ms var(--ease-in) both}
+  @keyframes toast-in{from{opacity:0;transform:translateY(-8px)}}
+  @keyframes toast-out{to{opacity:0;transform:translateY(-6px)}}
+  @keyframes toast-in-up{from{opacity:0;transform:translateY(10px)}}
+  @keyframes toast-out-down{to{opacity:0;transform:translateY(8px)}}
+  @media(max-width:767px){
+    .toast-stack{top:auto;left:max(1rem,env(safe-area-inset-left));right:max(1rem,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));width:auto}
+    body:has(.site-nav) .toast-stack{bottom:calc(78px + env(safe-area-inset-bottom))}
+    .toast-stack>.seal-toast{animation-name:toast-in-up}
+    .toast-stack>.seal-toast.is-leaving{animation-name:toast-out-down}
+  }
+
+  /* 彈窗：240ms 淡入縮放；手機改成由底部滑上的面板 */
+  .modal-backdrop{animation:fade-in 200ms var(--ease-out) both}
+  .modal-panel{animation:modal-in var(--dur-base) var(--ease-out) both}
+  @keyframes fade-in{from{opacity:0}}
+  @keyframes modal-in{from{opacity:0;transform:scale(.98)}}
+  @keyframes sheet-up{from{transform:translateY(100%)}}
+  @media(max-width:639px){
+    .modal-shell{align-items:flex-end;padding:0}
+    .modal-panel{max-height:calc(100dvh - 12px);border-radius:24px 24px 0 0;border-bottom-width:0;padding-bottom:env(safe-area-inset-bottom);animation:sheet-up 280ms var(--ease-out) both}
+    .modal-panel::before{content:"";position:absolute;top:6px;left:50%;z-index:2;width:36px;height:4px;margin-left:-18px;border-radius:99px;background:var(--hair-2);opacity:.75;pointer-events:none}
+  }
+  @media(max-width:639px) and (orientation:landscape){.modal-shell{align-items:center;padding:8px}.modal-panel{border-radius:22px;border-bottom-width:1px;animation-name:modal-in}.modal-panel::before{display:none}}
+
+  /* 回饋級微互動：人數變化、額滿朱印 */
+  .num-bump{animation:num-bump 300ms var(--ease-out)}
+  @keyframes num-bump{from{opacity:.35;transform:translateY(5px)}}
+  .full-stamp{display:inline-flex;align-items:center;padding:1px 8px;border:2px solid rgba(208,122,108,.7);border-radius:7px;background:rgba(208,122,108,.08);color:#E28A7C;font:700 12px/1.4 'LXGW WenKai TC','Noto Serif TC',serif;letter-spacing:.2em;transform:rotate(-6deg);animation:stamp-in 520ms var(--ease-out) both}
+  html[data-theme="light"] .full-stamp{border-color:rgba(178,56,41,.8);background:rgba(178,56,41,.07);color:#9C2618}
+  @keyframes stamp-in{0%{opacity:0;transform:rotate(-6deg) scale(1.7)}55%{opacity:1;transform:rotate(-6deg) scale(.92)}100%{opacity:1;transform:rotate(-6deg) scale(1)}}
+
+  /* 靈力槽：首次載入長到目前比例；水流只在 80% 以上、脈動只在額滿時 */
+  .flow>i{transition:width var(--dur-slow) var(--ease-out);animation:flow-grow 600ms var(--ease-out) backwards}
+  @keyframes flow-grow{from{width:0}}
+  .flow>i::before{animation:none;opacity:0}
+  .flow.is-near>i::before{opacity:1;animation:qi-current 2.4s linear infinite}
+  .flow.is-near>i::after{animation:none}
+  .flow.is-full>i::after{animation:qi-pulse 1.3s ease-in-out infinite}
+
+  /* 境界與職位徽章：清單裡靜態，hover／focus 才轉框、掃光一次 */
+  .level-badge,.level-badge::before,.level-badge::after{animation:none}
+  .level-badge-wrap:hover .level-badge{animation:level-realm-border var(--realm-speed,12s) linear infinite}
+  .level-badge-wrap:hover .level-badge::after{animation:badge-sheen-once 700ms var(--ease-out) 1}
+  .office-badge,.office-badge::before,.office-badge::after{animation:none}
+  .office-badge:hover{animation:office-border var(--office-speed,14s) linear infinite}
+  .office-badge:hover::after{animation:badge-sheen-once 700ms var(--ease-out) 1}
+  .realm-badge,.realm-badge::after{animation:none}
+  @keyframes badge-sheen-once{from{transform:translateX(-145%);opacity:0}35%{opacity:.75}to{transform:translateX(145%);opacity:0}}
+
+  /* 更多工具：靈氣特效設定 */
+  .fx-setting{display:grid;gap:6px;margin-top:4px;padding:8px 4px 2px;border-top:1px solid var(--hair)}
+  .fx-setting-label{padding:0 4px;color:var(--text-3);font-size:12px;letter-spacing:.08em}
+  .fx-setting-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border:1px solid var(--hair);border-radius:12px;background:var(--inset-end)}
+  .header-secondary .fx-setting-options>button{justify-content:center;min-height:36px;border-radius:9px;color:var(--text-3);font-size:13px}
+  .header-secondary .fx-setting-options>button[aria-pressed="true"]{color:var(--jade-100);background:var(--surface-start);box-shadow:inset 0 0 0 1px var(--accent-line)}
+  @media(max-width:640px){.header-secondary .fx-setting-options>button{min-height:44px}}
+
+  /* 入殿劍陣：函式庫載入前不顯示黑幕 */
+  .enter-canvas-ritual.is-pending{opacity:0;pointer-events:none}
+  .console-rite-frame{transition:opacity 150ms var(--ease-in)}
+.tone-maybe{color:var(--status-maybe)}.tone-wait{color:var(--status-wait)}.tap-44{min-height:44px}
 </style>
 
 </head>
@@ -1200,17 +1470,17 @@
     {
       k: 'going', label: '已入陣', plain: '確認參加', short: '入陣', icon: 'Check', glyph: '入',
       tone: JADE, hex: '155,195,174',
-      seg: { '--tone': 'var(--jade-100)', '--tone-hi': 'rgba(155,195,174,.22)', '--tone-lo': 'rgba(155,195,174,.07)', '--tone-br': 'rgba(155,195,174,.30)', '--tone-gl': 'rgba(155,195,174,.6)' }
+      seg: { '--tone': 'var(--status-going)', '--tone-hi': 'var(--status-going-hi)', '--tone-lo': 'var(--status-going-lo)', '--tone-br': 'var(--status-going-br)', '--tone-gl': 'var(--status-going-gl)' }
     },
     {
       k: 'maybe', label: '觀望中', plain: '不確定', short: '觀望', icon: 'CircleHelp', glyph: '望',
       tone: GOLD, hex: '201,169,97',
-      seg: { '--tone': 'var(--gold)', '--tone-hi': 'rgba(201,169,97,.24)', '--tone-lo': 'rgba(201,169,97,.07)', '--tone-br': 'rgba(201,169,97,.34)', '--tone-gl': 'rgba(201,169,97,.6)' }
+      seg: { '--tone': 'var(--status-maybe)', '--tone-hi': 'var(--status-maybe-hi)', '--tone-lo': 'var(--status-maybe-lo)', '--tone-br': 'var(--status-maybe-br)', '--tone-gl': 'var(--status-maybe-gl)' }
     },
     {
       k: 'wait', label: '候補', plain: '候補', short: '候補', icon: 'Hourglass', glyph: '候',
       tone: 'text-[var(--amethyst)]', hex: '158,143,192',
-      seg: { '--tone': 'var(--amethyst)', '--tone-hi': 'rgba(158,143,192,.24)', '--tone-lo': 'rgba(158,143,192,.07)', '--tone-br': 'rgba(158,143,192,.34)', '--tone-gl': 'rgba(158,143,192,.6)' }
+      seg: { '--tone': 'var(--status-wait)', '--tone-hi': 'var(--status-wait-hi)', '--tone-lo': 'var(--status-wait-lo)', '--tone-br': 'var(--status-wait-br)', '--tone-gl': 'var(--status-wait-gl)' }
     }
   ];
   function statusMeta(k) { for (var i = 0; i < STATUSES.length; i++) if (STATUSES[i].k === k) return STATUSES[i]; return STATUSES[0]; }
@@ -1775,20 +2045,21 @@
   var CARD_HOVER = 'surface-hover';
   var SOFT_CARD = 'surface card-panel';
 
-  var BTN = 'btn qi inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-wide select-none disabled:opacity-55 disabled:cursor-not-allowed';
+  var BTN = 'btn inline-flex items-center justify-center gap-2 rounded-full font-medium tracking-wide select-none disabled:opacity-55 disabled:cursor-not-allowed';
   var BTN_SIZE = { xs: 'type-caption px-2.5 py-1', sm: 'type-meta px-3 py-1.5', md: 'type-body px-4 py-2', lg: 'type-name px-5 py-2.5', icon: 'type-meta h-9 w-9' };
+  /* 變體只對應語意 class（樣式在 <style> 的 .btn-*）；靈光掃過只留給主要行動 */
   var BTN_VAR = {
-    primary: 'text-[#08120E] font-semibold bg-[linear-gradient(180deg,#A8CFBA_0%,#6E9E88_100%)] shadow-[0_10px_28px_-14px_rgba(110,158,136,.85),inset_0_1px_0_rgba(255,255,255,.35)] hover:shadow-[0_14px_34px_-12px_rgba(110,158,136,1),inset_0_1px_0_rgba(255,255,255,.45)]',
-    outline: 'text-[var(--mist-1)] border border-[var(--hair-2)] bg-[linear-gradient(180deg,rgba(228,235,232,.05),rgba(228,235,232,.018))] hover:border-[rgba(155,195,174,.30)] hover:bg-[linear-gradient(180deg,rgba(155,195,174,.09),rgba(228,235,232,.02))]',
-    ghost: 'text-[var(--mist-3)] hover:text-[var(--mist-1)] hover:bg-[rgba(228,235,232,.05)]',
-    soft: 'text-[var(--gold)] border border-[rgba(201,169,97,.24)] bg-[linear-gradient(180deg,rgba(201,169,97,.13),rgba(201,169,97,.04))] hover:border-[rgba(201,169,97,.4)]',
-    danger: 'text-[var(--cinnabar)] border border-[rgba(208,122,108,.24)] bg-[linear-gradient(180deg,rgba(208,122,108,.12),rgba(208,122,108,.03))] hover:border-[rgba(208,122,108,.42)]',
-    dangerSolid: 'text-[#1A0908] font-semibold bg-[linear-gradient(180deg,#E0958A_0%,#B85446_100%)] shadow-[0_10px_26px_-14px_rgba(208,122,108,.9),inset_0_1px_0_rgba(255,255,255,.3)]'
+    primary: 'btn-primary qi',
+    outline: 'btn-outline',
+    ghost: 'btn-ghost',
+    soft: 'btn-soft',
+    danger: 'btn-danger',
+    dangerSolid: 'btn-danger-solid'
   };
   function Btn(p) {
     var busy = React.useContext(BusyContext);
     return E('button', {
-      type: 'button', onClick: p.onClick, disabled: p.disabled || busy, title: p.title, 'aria-label': p.ariaLabel,
+      type: 'button', onClick: p.onClick, disabled: p.disabled || busy, title: p.title, 'aria-label': p.ariaLabel, 'data-spy': p.spy,
       className: 'group/btn ' + BTN + ' ' + BTN_SIZE[p.size || 'md'] + ' ' + BTN_VAR[p.variant || 'outline'] + ' ' + (p.className || '')
     },
       p.icon ? E(Icon, { name: p.icon, size: p.size === 'xs' ? 11 : (p.size === 'sm' ? 13 : 15), stroke: 1.5 }) : null,
@@ -1797,31 +2068,48 @@
       p.nub ? D('nub', E(Icon, { name: p.nub, size: 12, stroke: 1.5 })) : null);
   }
 
-  var INPUT = 'form-control w-full rounded-2xl px-4 py-3 outline-none transition duration-500 [transition-timing-function:var(--ease)]';
+  var INPUT = 'form-control w-full rounded-2xl px-4 py-3 outline-none';
 
   function Field(p) {
     var id = React.useId();
     var control = React.isValidElement(p.children) && ['input', 'textarea', 'select'].includes(p.children.type);
     return D('flex flex-col gap-2',
-      E('label', { htmlFor: control ? id : undefined, className: 'type-meta font-medium ' + T3 }, p.label),
+      E('label', { htmlFor: control ? id : undefined, className: 'field-label' }, p.label),
       control ? React.cloneElement(p.children, { id: id }) : p.children);
   }
 
+  /* 頁首：眉標獨立一行，標題、副標與主要動作對齊（樣式見 .page-head） */
   function PageHead(p) {
-    return D('flex flex-wrap items-end justify-between gap-4 pb-7',
-      D('min-w-0',
+    return D('page-head',
+      D('page-head-copy',
         E('span', { className: 'eyebrow' }, p.eyebrow),
-        E('h2', { className: 'disp brush brush-title mt-3.5 type-page font-bold leading-none ' + T1, style: { textWrap: 'balance' } }, p.title),
-        p.sub ? E('p', { className: 'mt-3 type-body ' + T2 }, p.sub) : null),
-      p.action);
+        E('h2', { className: 'disp brush brush-title type-page font-bold leading-none ' + T1, style: { textWrap: 'balance' } }, p.title),
+        p.sub ? E('p', { className: 'page-head-sub type-body ' + T2 }, p.sub) : null),
+      p.action ? D('page-head-action', p.action) : null);
   }
 
+  /* 空狀態：精簡高度；action 可放多個按鈕，note 是按鈕下方的輔助說明 */
   function Empty(p) {
-    return D('empty-scroll flex flex-col items-center justify-center gap-3.5 card-panel border border-dashed border-[var(--hair-2)] px-6 py-20 text-center',
-      D('flex h-14 w-14 items-center justify-center rounded-full inlay ' + T3,
-        E(Icon, { name: p.icon || 'Inbox', size: 22 })),
+    return D('empty-scroll empty-state flex flex-col items-center justify-center card-panel border border-dashed border-[var(--hair-2)] text-center',
+      D('empty-icon flex items-center justify-center rounded-full inlay ' + T3,
+        E(Icon, { name: p.icon || 'Inbox', size: 20 })),
       E('p', { className: 'disp type-name font-semibold ' + T1 }, p.title),
-      p.hint ? E('p', { className: 'max-w-sm type-body leading-relaxed ' + T3 }, p.hint) : null, p.action || null);
+      p.hint ? E('p', { className: 'max-w-sm type-meta leading-relaxed ' + T3 }, p.hint) : null,
+      p.action ? D('empty-actions', p.action) : null,
+      p.note ? E('p', { className: 'type-caption ' + T3 }, p.note) : null);
+  }
+
+  /* 列表「⋯」選單：原生 details，點外面或按 Esc 會由全域監聽收起 */
+  function RowMenu(p) {
+    return E('details', { className: 'row-menu ' + (p.className || '') },
+      E('summary', { 'aria-label': p.label, title: p.label }, E(Icon, { name: 'Ellipsis', size: 18 })),
+      D('row-menu-pop', { role: 'menu', 'aria-label': p.label },
+        p.items.filter(Boolean).map(function (it, i) {
+          return E('button', {
+            key: i, type: 'button', role: 'menuitem', className: 'row-menu-item' + (it.danger ? ' is-danger' : ''),
+            onClick: function (e) { var d = e.currentTarget.closest('details'); if (d) d.open = false; it.onClick(e); }
+          }, E(Icon, { name: it.icon, size: 15 }), it.label);
+        })));
   }
 
   function Bubble(p) {
@@ -1899,18 +2187,19 @@
       E('path', { key: 'c3', d: 'M23 55h15.3c3.1 0 5.7-1.1 7.4-3', stroke: 'var(--logo-cyan)', strokeWidth: 2.8, strokeLinecap: 'round', opacity: .8 }));
   }
 
+  /* 頭像：底色與右下角標代表性別，另附螢幕閱讀器文字 */
   function Avatar(p) {
     var name = String(p.name || '?');
     var g = genderMeta(p.g);
     return E('span', {
-      className: 'disp flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-[15px] font-semibold',
+      className: 'avatar disp flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] text-[15px] font-semibold',
       style: Object.assign({
         color: 'var(--tc)',
         borderWidth: '1px', borderStyle: 'solid', borderColor: 'var(--tb)',
         backgroundImage: 'linear-gradient(180deg, var(--th), var(--tl))',
         boxShadow: 'inset 0 1px 0 rgba(255,255,255,.10)'
       }, g.style)
-    }, name.slice(0, 1));
+    }, name.slice(0, 1), S('sr-only', '（' + g.label + '）'));
   }
 
   /* 靈力槽：漸層以軌道為基準，顏色代表滿載程度 */
@@ -1954,20 +2243,14 @@
       S('num', String(p.value) + ' / ' + String(p.cap)));
   }
 
-  /* 日期印記：取代日曆圖示 + 日期膠囊，作為卡片視覺重心 */
+  /* 日期印記：日在上、「9月・一」在下；今天的場次加「今日」標記與呼吸光 */
   function DateSeal(p) {
     var d = dateParts(p.text);
-    return D('date-seal relative flex h-[58px] w-[58px] shrink-0 flex-col items-center justify-center rounded-[18px] inlay',
+    var today = !!p.date && p.date === todayKey();
+    return D('date-seal' + (today ? ' is-today' : '') + ' relative flex h-[58px] w-[58px] shrink-0 flex-col items-center justify-center rounded-[18px] inlay',
+      today ? E('span', { className: 'date-seal-today' }, '今日') : null,
       E('span', { className: 'disp num text-[24px] font-bold leading-none ' + T1 }, d.d),
-      E('span', { className: 'mt-1 type-caption tracking-[.12em] ' + T3 }, d.m),
-      d.w ? E('span', {
-        className: 'disp absolute -right-1.5 -top-1.5 flex h-[19px] w-[19px] items-center justify-center rounded-full text-[10px] font-semibold text-[var(--jade-100)]',
-        style: {
-          background: 'linear-gradient(180deg, rgba(155,195,174,.30), rgba(155,195,174,.12))',
-          border: '1px solid rgba(155,195,174,.30)',
-          boxShadow: 'inset 0 1px 0 rgba(255,255,255,.18)'
-        }
-      }, d.w) : null);
+      E('span', { className: 'date-seal-sub' }, d.m + (d.w ? '・' + d.w : '')));
   }
 
   function InfoRow(p) {
@@ -1978,18 +2261,24 @@
         E('p', { className: 'info-value mt-1 type-body font-medium leading-snug ' + T1 }, p.value)));
   }
 
-  /* 門規列：符號 / 標題 / 內文 三層 */
+  /* 門規列：符號 / 標題 / 內文 三層；給 limit 時其餘條目收進原生 details */
   function RuleRows(p) {
     var icons = { '🚫':'Ban', '🏸':'RefreshCw', '🔄':'Repeat2', '⏰':'Clock', '👟':'Footprints', '🗑️':'Trash2' };
+    function row(raw, i) {
+      var r = parseRule(raw);
+      return D('rule', { key: i },
+        D('glyph', r.glyph ? E(Icon, { name: icons[r.glyph] || 'Info', size:16 }) : S('disp type-caption ' + T3, String(i + 1))),
+        D('min-w-0',
+          r.title ? E('p', { className: 'disp type-body font-semibold leading-snug ' + T1 }, r.title) : null,
+          E('p', { className: 'type-body leading-relaxed ' + (r.title ? 'mt-1 ' : '') + T2, style: { textWrap: 'pretty' } }, r.body.replace(/\s*🙏/g, ''))));
+    }
+    var limit = p.limit || 0;
+    if (!limit || p.rules.length <= limit) return D('', p.rules.map(row));
     return D('',
-      p.rules.map(function (raw, i) {
-        var r = parseRule(raw);
-        return D('rule', { key: i },
-          D('glyph', r.glyph ? E(Icon, { name: icons[r.glyph] || 'Info', size:16 }) : S('disp type-caption ' + T3, String(i + 1))),
-          D('min-w-0',
-            r.title ? E('p', { className: 'disp type-body font-semibold leading-snug ' + T1 }, r.title) : null,
-            E('p', { className: 'type-body leading-relaxed ' + (r.title ? 'mt-1 ' : '') + T2, style: { textWrap: 'pretty' } }, r.body.replace(/\s*🙏/g, ''))));
-      }));
+      p.rules.slice(0, limit).map(row),
+      E('details', { className: 'rule-more' },
+        E('summary', null, S('rule-more-closed', '展開其餘 ' + (p.rules.length - limit) + ' 條門規'), S('rule-more-open', '收合門規')),
+        p.rules.slice(limit).map(function (raw, j) { return row(raw, j + limit); })));
   }
 
   function useFormGuard(p, value) {
@@ -2025,9 +2314,9 @@
       document.addEventListener('keydown', key);
       return function () { document.removeEventListener('keydown', key); document.body.style.overflow = overflow; if (previous) previous.focus(); };
     }, []);
-    return ReactDOM.createPortal(D('fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6',
-      E('div', { className: 'absolute inset-0 bg-[rgba(4,8,10,.72)] backdrop-blur-[6px]', onClick: p.onClose }),
-      D('rise glass relative flex max-h-[calc(100dvh-1rem)] min-h-0 w-full flex-col overflow-hidden rounded-[26px] shadow-[0_24px_80px_rgba(0,0,0,.52)] sm:max-h-[calc(100dvh-3rem)] ' + (p.wide ? 'sm:max-w-3xl' : 'sm:max-w-lg') + ' ' + (p.className || ''),
+    return ReactDOM.createPortal(D('modal-shell fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6',
+      E('div', { className: 'modal-backdrop absolute inset-0 bg-[rgba(4,8,10,.72)] backdrop-blur-[6px]', onClick: p.onClose }),
+      D('modal-panel glass relative flex max-h-[calc(100dvh-1rem)] min-h-0 w-full flex-col overflow-hidden rounded-[26px] shadow-[0_24px_80px_rgba(0,0,0,.52)] sm:max-h-[calc(100dvh-3rem)] ' + (p.wide ? 'sm:max-w-3xl' : 'sm:max-w-lg') + ' ' + (p.className || ''),
         { ref: dialog, role: 'dialog', 'aria-modal': true, 'aria-label': p.title },
         D('modal-header shrink-0 flex items-start justify-between gap-4 border-b border-[var(--hair)] px-5 py-4 sm:px-6 sm:py-5',
           D('min-w-0',
@@ -2074,14 +2363,23 @@
 
   var _tabRitualTimer = null;
   var _tabLastPlayed = {};
+  /* 全螢幕儀式只在「開壇成功」與「名單額滿」觸發（見 playCeremony）；完整特效等級才播放，點擊或 Esc 立即略過 */
+  function endTabRitual() {
+    var overlay = document.getElementById('cinematic-fx');
+    if (_tabRitualTimer) clearTimeout(_tabRitualTimer);
+    _tabRitualTimer = null;
+    document.removeEventListener('keydown', skipTabRitualKey);
+    if (!overlay) return;
+    overlay.innerHTML = ''; overlay.style.pointerEvents = ''; overlay.onclick = null;
+  }
+  function skipTabRitualKey(e) { if (e.key === 'Escape') endTabRitual(); }
   function playTabRitual(tabKey, forceEpic) {
     try {
       if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if ((document.documentElement.dataset.fx || 'full') !== 'full') return;
       var overlay = document.getElementById('cinematic-fx');
       if (!overlay) return;
-      if (_tabRitualTimer) clearTimeout(_tabRitualTimer);
-      overlay.innerHTML = '';
-      document.body.classList.remove('screen-shake');
+      endTabRitual();
 
       var now = Date.now();
       var last = _tabLastPlayed[tabKey] || 0;
@@ -2197,8 +2495,6 @@
           '</div>';
       } else if (tabKey === 'admin' || tabKey === 'admins' || tabKey === 'logs') {
         playThunderSealSound();
-        document.body.classList.add('screen-shake');
-        setTimeout(function(){ document.body.classList.remove('screen-shake'); }, 380);
         var thunderSvg =
           '<svg class="fx-thunder-bolt" viewBox="0 0 240 900" preserveAspectRatio="none" fill="none">' +
             '<path d="M120 0 L86 210 L148 250 L74 520 L142 560 L92 900" stroke="#FFEBB0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>' +
@@ -2225,11 +2521,39 @@
           '</div>';
       }
 
-      _tabRitualTimer = setTimeout(function() {
-        if (overlay) overlay.innerHTML = '';
-      }, 1050);
+      overlay.style.pointerEvents = 'auto';
+      overlay.onclick = endTabRitual;
+      document.addEventListener('keydown', skipTabRitualKey);
+      _tabRitualTimer = setTimeout(endTabRitual, 1050);
     } catch(e) {}
   }
+  var _ceremonyPlayed = {};
+  function playCeremony(tabKey, onceKey) {
+    if (onceKey) { if (_ceremonyPlayed[onceKey]) return; _ceremonyPlayed[onceKey] = true; }
+    playTabRitual(tabKey, true);
+  }
+
+  /* 入殿劍陣需要 three.js 與 GSAP；只在要播放時（或開啟登入視窗時預先）載入一次 */
+  var _ritualLibs = null;
+  function loadScriptOnce(src) {
+    return new Promise(function (resolve, reject) {
+      var tag = document.createElement('script');
+      tag.src = src; tag.async = true; tag.crossOrigin = 'anonymous';
+      tag.onload = resolve; tag.onerror = function () { reject(new Error('無法載入 ' + src)); };
+      document.head.appendChild(tag);
+    });
+  }
+  function loadRitualLibs() {
+    if (window.THREE && window.gsap) return Promise.resolve();
+    if (!_ritualLibs) {
+      _ritualLibs = Promise.all([
+        window.THREE ? null : loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'),
+        window.gsap ? null : loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js')
+      ]).catch(function (err) { _ritualLibs = null; throw err; });
+    }
+    return _ritualLibs;
+  }
+  function fxLevelNow() { return document.documentElement.dataset.fx || 'full'; }
 
   /* ---------------- app ---------------- */
   function App() {
@@ -2247,6 +2571,9 @@
     var riteState = useState(function () {
       try {
         if (/[?&]rite=1(?:&|$)/.test(location.search)) return true;
+        /* 入宗禮：完整特效才自動播放，每台裝置每天最多一次；其餘時候用「重溫動畫」 */
+        if (fxLevelNow() !== 'full') return false;
+        if (localStorage.getItem('luoyun-rite-day') === todayKey()) return false;
         if (localStorage.getItem('luoyun-rite-suppress') === todayKey()) return false;
         return sessionStorage.getItem('luoyun-rite') !== '1';
       } catch (e) { return true; }
@@ -2263,6 +2590,13 @@
     var errorState = useState(''), error = errorState[0], setError = errorState[1];
     var syncState = useState('連線中'), syncLabel = syncState[0], setSyncLabel = syncState[1];
     var themeState = useState(document.documentElement.dataset.theme || 'dark'), theme = themeState[0], setTheme = themeState[1];
+    var fxLevelState = useState(fxLevelNow), fxLevel = fxLevelState[0], setFxLevelState = fxLevelState[1];
+    function setFxLevel(next) {
+      if (next !== 'full' && next !== 'lite' && next !== 'off') return;
+      document.documentElement.dataset.fx = next;
+      try { localStorage.setItem('luoyun-fx', next); } catch (e) {}
+      setFxLevelState(next);
+    }
     useEffect(function () {
       var color = document.querySelector('meta[name="theme-color"]');
       if (color) color.content = theme === 'light' ? '#F4EEE2' : '#0A1215';
@@ -2278,9 +2612,11 @@
       setTheme(next);
     }
 
+    /* 全螢幕特效只留給儀式（入殿、入宗禮）；一般儲存的回饋改由 toast 在原地呈現 */
     function invokeFx(kind, force) {
       if (!kind) return;
-      if (!force && (kind === 'enter' || kind === 'landing') && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      if (kind !== 'enter' && kind !== 'landing') return;
+      if (!force && (fxLevelNow() !== 'full' || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches))) return;
       clearTimeout(fxTimer.current); setFx({ kind: kind, key: Date.now() });
       fxTimer.current = setTimeout(function () { setFx(null); if (kind === 'landing') { setRiteMounted(false); riteMountedRef.current = false; } }, kind === 'landing' ? 6000 : (kind === 'enter' ? 1500 : 1150));
     }
@@ -2295,6 +2631,7 @@
         return;
       }
       landingWaiting.current = false; clearTimeout(landingTimer.current); invokeFx('landing', force);
+      try { localStorage.setItem('luoyun-rite-day', todayKey()); } catch (e) {}
       requestAnimationFrame(function () { requestAnimationFrame(function () {
         if (riteFrame.current && riteFrame.current.contentWindow) {
           riteFrame.current.contentWindow.postMessage({ rite:'start' }, window.location.origin);
@@ -2314,7 +2651,14 @@
       setRiteEpoch(function (k) { return k + 1; });
       setRiteMounted(true);
     }
-    function flash(msg, kind, fxKind) { var item={id:Date.now()+Math.random(),msg:msg,kind:kind||'ok',fx:fxKind||''}; setToasts(function(old){return old.concat(item).slice(-3);}); invokeFx(fxKind); var timer=setTimeout(function(){toastTimers.current=toastTimers.current.filter(function(t){return t!==timer;});setToasts(function(old){return old.filter(function(x){return x.id!==item.id;});});},4000); toastTimers.current.push(timer); }
+    function flash(msg, kind, fxKind) {
+      var item = { id: Date.now() + Math.random(), msg: msg, kind: kind || 'ok', fx: fxKind || '' };
+      setToasts(function (old) { return old.concat(item).slice(-3); }); invokeFx(fxKind);
+      /* 3.85 秒時先播 150ms 退場，再移除 */
+      var leave = setTimeout(function () { setToasts(function (old) { return old.map(function (x) { return x.id === item.id ? Object.assign({}, x, { leaving: true }) : x; }); }); }, 3850);
+      var timer = setTimeout(function () { toastTimers.current = toastTimers.current.filter(function (t) { return t !== timer && t !== leave; }); setToasts(function (old) { return old.filter(function (x) { return x.id !== item.id; }); }); }, 4000);
+      toastTimers.current.push(leave, timer);
+    }
     function setModal(value) {
       setError(''); setModalState(value ? Object.assign({ version: version.current }, value) : null);
     }
@@ -2421,12 +2765,18 @@
         }
         if (ev.data.rite !== 'done') return;
         console.log('onRiteDone: received done from iframe');
+        finishRite();
+      }
+      function finishRite() {
         clearTimeout(fxTimer.current); clearTimeout(landingTimer.current);
-        try { sessionStorage.setItem('luoyun-rite', '1'); } catch (e) {}
+        try { sessionStorage.setItem('luoyun-rite', '1'); localStorage.setItem('luoyun-rite-day', todayKey()); } catch (e) {}
         setFx(null); setRiteMounted(false); riteMountedRef.current = false;
       }
+      /* 焦點在主頁面時，Esc 也能直接略過入宗禮 */
+      function onRiteKey(ev) { if (ev.key === 'Escape' && riteMountedRef.current) finishRite(); }
       window.addEventListener('message', onRiteDone);
-      return function () { window.removeEventListener('message', onRiteDone); };
+      window.addEventListener('keydown', onRiteKey);
+      return function () { window.removeEventListener('message', onRiteDone); window.removeEventListener('keydown', onRiteKey); };
     }, []);
 
     async function action(name, payload) {
@@ -2437,8 +2787,10 @@
         accept(data);
         unsavedRef.current = false;
         setModalState(function (old) { return old ? Object.assign({}, old, { version: data.version }) : null; });
-        var ritual = { saveMember:'member', saveEvent:'event', writeRoster:'roster', addGuest:'member', saveVenue:'venue', saveAdmin:'seal', changePin:'seal', removeMember:'seal', removeEvent:'seal', removeVenue:'seal', removeAdmin:'seal', updateLineup:'roster', callLineup:'ward' }[name] || 'seal';
-        flash(name === 'saveEvent' && payload.row.publication === 'draft' ? '草稿已儲存・尚未公開' : '玉印已落・變更已同步', 'ok', ritual); return data.resultId || true;
+        flash(name === 'saveEvent' && payload.row.publication === 'draft' ? '草稿已儲存・尚未公開' : '玉印已落・變更已同步', 'ok');
+        /* 儀式只留給「開壇成功」：新公開的活動播放一次大庚劍陣 */
+        if (name === 'saveEvent' && !payload.id && payload.row && payload.row.publication !== 'draft') playCeremony('events', 'open:' + (data.resultId || Date.now()));
+        return data.resultId || true;
       } catch (err) {
         setError(err.message); flash(err.message, 'bad');
         if (err.status === 409 || err.status === 401) { try { await refresh(); } catch (_) {} }
@@ -2449,8 +2801,22 @@
     function removeMember(row) { return action('removeMember', { id: row.id }); }
     function saveEvent(row, isNew) { return action('saveEvent', { id: isNew ? undefined : row.id, row: row }); }
     async function removeEvent(row) { var ok = await action('removeEvent', { id: row.id }); if (ok) setOpenEventId(null); return ok; }
-    function writeRoster(ev, roster) { return action('writeRoster', { id: ev.id, roster: roster }); }
-    function addGuest(ev, row) { return action('addGuest', { id: ev.id, row: row }); }
+    function goingOf(list) { return (list || []).filter(function (r) { return r.status === 'going'; }).length; }
+    /* 名單額滿（入陣人數由未滿變成達到上限）時播放一次虛天鼎鎮壓 */
+    function celebrateFull(ev, before, after) {
+      var cap = capacityOf(ev.courts);
+      if (before < cap && after >= cap) playCeremony('admin', 'full:' + ev.id);
+    }
+    async function writeRoster(ev, roster) {
+      var before = goingOf(ev.roster), ok = await action('writeRoster', { id: ev.id, roster: roster });
+      if (ok) celebrateFull(ev, before, goingOf(roster));
+      return ok;
+    }
+    async function addGuest(ev, row) {
+      var before = goingOf(ev.roster), ok = await action('addGuest', { id: ev.id, row: row });
+      if (ok) celebrateFull(ev, before, before + ((row && row.status || 'going') === 'going' ? 1 : 0));
+      return ok;
+    }
     function updateLineup(ev, lineup) { return action('updateLineup', { id: ev.id, row: { lineup: lineup } }); }
     function callLineup(ev, courtNum, lineup) { return action('callLineup', { id: ev.id, row: { courtNum: courtNum, lineup: lineup } }); }
     function saveAdmin(row, isNew) { return action('saveAdmin', { id: isNew ? undefined : row.id, row: row }); }
@@ -2466,7 +2832,11 @@
       lock.current = true; epoch.current++; setBusy(true); setError('');
       try {
         await api(needsSetup ? 'setup' : 'login', { account: account, pin: pin, name: name, token: token });
-        await refresh(); flash('護山陣已啟・歡迎入殿', 'ok', 'enter'); return true;
+        await refresh();
+        /* 入殿劍陣：完整特效時每台裝置每天自動播一次 */
+        var enterFx = '';
+        try { if (fxLevelNow() === 'full' && localStorage.getItem('luoyun-enter-day') !== todayKey()) { enterFx = 'enter'; localStorage.setItem('luoyun-enter-day', todayKey()); } } catch (e) {}
+        flash('護山陣已啟・歡迎入殿', 'ok', enterFx); return true;
       } catch (err) { setError(err.message); return false; }
       finally { lock.current = false; setBusy(false); }
     }
@@ -2478,6 +2848,10 @@
       finally { lock.current = false; setBusy(false); }
     }
     function needAdmin() { if (isAdmin) return true; setModal({ type: 'login' }); return false; }
+    /* 開啟登入視窗時預先載入劍陣函式庫，登入成功後不用等下載 */
+    useEffect(function () {
+      if (modal && modal.type === 'login' && fxLevel === 'full') loadRitualLibs().catch(function () {});
+    }, [modal && modal.type, fxLevel]);
     function loadLogs() {} // Logs arrive with the shared state.
     var openEvent = events.filter(function (x) { return x.id === openEventId; })[0] || null;
     var ctx = {
@@ -2492,7 +2866,7 @@
       login: login, logout: logout, loadLogs: loadLogs,
       setTab: setTab, setOpenEventId: setOpenEventId, theme: theme, toggleTheme: toggleTheme,
       navigate: navigate, eventList: route.list, unsavedRef: unsavedRef, requestDiscard: requestDiscard,
-      playTabRitual: playTabRitual
+      playTabRitual: playTabRitual, fxLevel: fxLevel, setFxLevel: setFxLevel
     };
 
     var body;
@@ -2512,33 +2886,29 @@
       body = E(AdminPage, ctx);
     }
 
+    /* 環境微塵：只在完整特效的桌機顯示 5 顆（手機由 CSS 隱藏），分散在內容欄兩側 */
     var qiMotes = [
-      { left: '8%',  dur: '14s', del: '-1.5s', drift: '18px',  color: 'rgba(127,214,160,.62)', size: '4px' },
-      { left: '19%', dur: '17s', del: '-6.2s', drift: '-22px', color: 'rgba(232,199,106,.55)', size: '3px' },
-      { left: '28%', dur: '15s', del: '-3.8s', drift: '14px',  color: 'rgba(127,214,160,.48)', size: '3.5px' },
-      { left: '39%', dur: '19s', del: '-9.1s', drift: '-16px', color: 'rgba(232,199,106,.50)', size: '4px' },
-      { left: '48%', dur: '13s', del: '-2.4s', drift: '24px',  color: 'rgba(127,214,160,.58)', size: '3px' },
-      { left: '57%', dur: '16s', del: '-11.0s',drift: '-19px', color: 'rgba(232,199,106,.60)', size: '4.5px' },
-      { left: '66%', dur: '18s', del: '-4.7s', drift: '15px',  color: 'rgba(127,214,160,.52)', size: '3.5px' },
-      { left: '75%', dur: '14.5s',del:'-7.9s', drift: '-21px', color: 'rgba(127,214,160,.65)', size: '4px' },
-      { left: '84%', dur: '16.5s',del:'-5.3s', drift: '17px',  color: 'rgba(232,199,106,.52)', size: '3px' },
-      { left: '92%', dur: '15.5s',del:'-12.4s',drift: '-14px', color: 'rgba(127,214,160,.55)', size: '3.5px' }
+      { left: '6%',  dur: '17s', del: '-1.5s', drift: '18px',  color: 'rgba(127,214,160,.55)', size: '3.5px' },
+      { left: '17%', dur: '19s', del: '-8.2s', drift: '-20px', color: 'rgba(232,199,106,.48)', size: '3px' },
+      { left: '50%', dur: '21s', del: '-4.4s', drift: '16px',  color: 'rgba(127,214,160,.42)', size: '3px' },
+      { left: '83%', dur: '18s', del: '-11.0s',drift: '-18px', color: 'rgba(232,199,106,.5)', size: '3.5px' },
+      { left: '94%', dur: '20s', del: '-6.3s', drift: '14px',  color: 'rgba(127,214,160,.5)', size: '3px' }
     ];
 
     return E(BusyContext.Provider, { value: busy }, D('min-h-screen pb-28 sect-enter',
-      E('div', { className: 'ambient-qi-layer', 'aria-hidden': 'true' }, qiMotes.map(function (qm, idx) {
+      fxLevel === 'full' ? E('div', { className: 'ambient-qi-layer', 'aria-hidden': 'true' }, qiMotes.map(function (qm, idx) {
         return E('span', {
           key: idx,
           className: 'ambient-qi-mote',
           style: { left: qm.left, '--qi-dur': qm.dur, '--qi-del': qm.del, '--qi-drift': qm.drift, '--qi-color': qm.color, '--qi-size': qm.size }
         });
-      })),
+      })) : null,
       E('div', { id: 'cinematic-fx', className: 'pointer-events-none fixed inset-0 z-[95] overflow-hidden', 'aria-hidden': 'true' }),
       E(TopBar, Object.assign({ tab: tab, openEvent: openEvent }, ctx)),
       E('main', { className: 'site-main mx-auto w-full max-w-5xl px-4 pt-11 sm:px-6' },
         error && !modal ? E('p', { role: 'alert', className: 'mb-5 rounded-2xl inlay p-4 ' + CIN }, error) : null,
         E('div', { key: (openEvent ? 'event-' + openEvent.id : tab) + '-' + (me ? 'in' : 'out'), className: 'scroll-unfurl' }, body)),
-      toasts.length ? D('toast-stack', { 'aria-live': 'polite' }, toasts.map(function(toast){return D('rise glass seal-toast flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm ' + (toast.kind === 'bad' ? CIN : T1), {key:toast.id}, E(Icon,{name:toast.kind === 'bad' ? 'TriangleAlert' : 'CircleCheck',size:16,className:toast.kind === 'bad' ? CIN : JADE}), E('span',{className:'flex-1',role:'status'},toast.msg));})) : null,
+      toasts.length ? D('toast-stack', { 'aria-live': 'polite' }, toasts.map(function(toast){return D('glass seal-toast' + (toast.leaving ? ' is-leaving' : '') + ' flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm ' + (toast.kind === 'bad' ? CIN : T1), {key:toast.id}, E(Icon,{name:toast.kind === 'bad' ? 'TriangleAlert' : 'CircleCheck',size:16,className:toast.kind === 'bad' ? CIN : JADE}), E('span',{className:'flex-1',role:'status'},toast.msg));})) : null,
       modal ? E('div', null, E(Modals, Object.assign({ modal: modal, close: function () { if (!lock.current) setModal(null); } }, ctx)),
         error ? E('p', { role: 'alert', className: 'fixed top-3 left-1/2 z-[70] w-[min(92vw,40rem)] -translate-x-1/2 rounded-2xl glass p-4 ' + CIN }, error) : null) : null,
       discard ? E(Modal, { title: '放棄尚未儲存的內容？', onClose: function () { setDiscard(null); },
@@ -2564,8 +2934,18 @@
     var canvasRef = useRef(null), doneRef = useRef(p.onSkip);
     doneRef.current = p.onSkip;
     useEffect(function () {
+      var alive = true, cleanup = null;
+      /* 函式庫 1.8 秒內沒到就略過劍陣，不讓使用者看著黑幕等 */
+      var wait = setTimeout(function () { if (alive && !cleanup) { alive = false; doneRef.current(); } }, 1800);
+      loadRitualLibs().then(function () {
+        if (!alive) return; clearTimeout(wait); cleanup = runRitual() || null;
+      }, function () { if (alive) { alive = false; clearTimeout(wait); doneRef.current(); } });
+      return function () { alive = false; clearTimeout(wait); if (cleanup) cleanup(); };
+    }, []);
+    function runRitual() {
       var canvas = canvasRef.current, Three = window.THREE, Gsap = window.gsap;
       if (!canvas || !Three || !Gsap) { doneRef.current(); return; }
+      canvas.parentNode.classList.remove('is-pending');
       playSwordQiSound();
       setTimeout(function () { playThunderSealSound(); }, 580);
       var renderer = new Three.WebGLRenderer({ canvas:canvas, antialias:true, alpha:false, powerPreference:'high-performance' });
@@ -2697,8 +3077,9 @@
         .to(state, { burst:1, duration:.28, ease:'expo.in' });
       renderer.setAnimationLoop(render);
       return function () { window.removeEventListener('resize', resize); window.removeEventListener('keydown', onKey); dispose(); };
-    }, []);
-    return D('enter-canvas-ritual', { 'aria-label':'入殿劍陣動畫' }, E('canvas', { ref:canvasRef }), E('button', { type:'button', className:'ritual-skip', onClick:function () { var event = new KeyboardEvent('keydown', { key:'Escape' }); window.dispatchEvent(event); } }, '跳過'));
+    }
+    function skipRitual() { window.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape' })); }
+    return D('enter-canvas-ritual is-pending', { 'aria-label':'入殿劍陣動畫（點擊任意處略過）', onClick: skipRitual }, E('canvas', { ref:canvasRef }), E('button', { type:'button', className:'ritual-skip', onClick:function (e) { e.stopPropagation(); skipRitual(); } }, '跳過'));
   }
 
   /* ---------------- top bar ---------------- */
@@ -2711,7 +3092,8 @@
       { k: 'admin', label: '掌門殿', icon: 'Settings' }
     ];
     return E('header', {
-      className: 'site-header sticky top-0 z-40 border-b border-[var(--hair)] bg-[rgba(10,18,21,.94)] backdrop-blur-xl'
+      /* 不用 backdrop-filter：它會讓手機底部分頁列的 position:fixed 改以頁首為基準 */
+      className: 'site-header sticky top-0 z-40 border-b border-[var(--hair)] bg-[rgba(10,18,21,.94)]'
     },
       D('site-header-row mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6',
         E('button', {
@@ -2719,10 +3101,6 @@
           title: '前往試煉佈告',
           'aria-label': '落雲宗，前往試煉佈告',
           onClick: function () {
-            if (p.tab !== 'events' || p.openEvent) {
-              if (p.playTabRitual) p.playTabRitual('events');
-              else if (typeof playTabRitual === 'function') playTabRitual('events');
-            }
             p.navigate('events', null);
             window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
           },
@@ -2741,7 +3119,7 @@
         D('site-header-actions flex items-center gap-1.5 sm:gap-2',
           E('button', {
             type: 'button',
-            className: 'header-qr btn qi inline-flex items-center gap-1.5 rounded-full border border-[rgba(201,169,97,.36)] bg-[linear-gradient(180deg,rgba(201,169,97,.15),rgba(201,169,97,.04))] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[var(--gold)] hover:border-[rgba(201,169,97,.62)] hover:bg-[linear-gradient(180deg,rgba(201,169,97,.24),rgba(201,169,97,.08))] shadow-sm transition shrink-0 whitespace-nowrap',
+            className: 'header-qr btn inline-flex items-center gap-1.5 rounded-full border border-[rgba(201,169,97,.36)] bg-[linear-gradient(180deg,rgba(201,169,97,.15),rgba(201,169,97,.04))] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[var(--gold)] hover:border-[rgba(201,169,97,.62)] hover:bg-[linear-gradient(180deg,rgba(201,169,97,.24),rgba(201,169,97,.08))] shadow-sm transition shrink-0 whitespace-nowrap',
             title: '免開團・自選日期開啟門禁 QR 通行證',
             'aria-label': '開啟門禁玉令產生器',
             onClick: function () { p.setModal({ type: 'gateQr', date: todayKey() }); }
@@ -2757,7 +3135,7 @@
           D('header-secondary' + (toolsOpen ? ' is-open' : ''), { id: 'header-secondary' },
           E('button', {
             type: 'button',
-            className: 'btn qi inline-flex items-center gap-1.5 rounded-full border border-[rgba(155,195,174,.26)] bg-[linear-gradient(180deg,rgba(155,195,174,.10),rgba(155,195,174,.03))] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[var(--jade-100)] hover:border-[rgba(155,195,174,.48)] hover:bg-[linear-gradient(180deg,rgba(155,195,174,.18),rgba(155,195,174,.06))] shadow-sm transition shrink-0 whitespace-nowrap',
+            className: 'btn inline-flex items-center gap-1.5 rounded-full border border-[rgba(155,195,174,.26)] bg-[linear-gradient(180deg,rgba(155,195,174,.10),rgba(155,195,174,.03))] px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[var(--jade-100)] hover:border-[rgba(155,195,174,.48)] hover:bg-[linear-gradient(180deg,rgba(155,195,174,.18),rgba(155,195,174,.06))] shadow-sm transition shrink-0 whitespace-nowrap',
             title: '重溫入陣禮動畫',
             'aria-label': '重溫入陣禮動畫',
             onClick: function () {
@@ -2774,7 +3152,13 @@
           E('button', { type: 'button', className: 'btn theme-toggle', onClick: function () { setToolsOpen(false); if (window.luoyunPwa) window.luoyunPwa.install(); } },
             E(Icon, { name: 'Smartphone', size: 15 }), '安裝 App'),
           E('button', { type: 'button', className: 'btn theme-toggle', onClick: function () { setToolsOpen(false); if (window.luoyunPwa) window.luoyunPwa.check(); } },
-            E(Icon, { name: 'RefreshCw', size: 15 }), '檢查更新'))),
+            E(Icon, { name: 'RefreshCw', size: 15 }), '檢查更新'),
+          D('fx-setting', { role: 'group', 'aria-label': '靈氣特效' },
+            S('fx-setting-label', '靈氣特效'),
+            D('fx-setting-options',
+              E('button', { type: 'button', 'aria-pressed': p.fxLevel === 'full', title: '保留入宗禮、入殿劍陣與開壇儀式', onClick: function () { if (p.setFxLevel) p.setFxLevel('full'); } }, '完整'),
+              E('button', { type: 'button', 'aria-pressed': p.fxLevel === 'lite', title: '只保留操作回饋，關閉環境與儀式動畫', onClick: function () { if (p.setFxLevel) p.setFxLevel('lite'); } }, '精簡'),
+              E('button', { type: 'button', 'aria-pressed': p.fxLevel === 'off', title: '關閉動畫，只保留狀態變化', onClick: function () { if (p.setFxLevel) p.setFxLevel('off'); } }, '關閉'))))),
           p.isAdmin
             ? D('flex items-center gap-2',
               E('button', {
@@ -2798,16 +3182,13 @@
                 }()),
               E(Btn, { variant: 'ghost', size: 'sm', icon: 'LogOut', onClick: p.logout }, '離殿'))
             : E(Btn, { variant: 'primary', size: 'sm', icon: 'Shield', onClick: function () { p.setModal({ type: 'login' }); } }, '入殿'))),
-      p.isAdmin ? D('scroll-x mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3 sm:px-6',
+      /* 分頁切換是日常操作：不再播放全螢幕特效；手機版由 CSS 變成固定底部分頁列 */
+      p.isAdmin ? E('nav', { className: 'site-nav scroll-x mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3 sm:px-6', 'aria-label': '管理分頁' },
         tabs.map(function (t) {
           var active = p.tab === t.k && !p.openEvent;
           return E('button', {
-            key: t.k,
+            key: t.k, type: 'button', 'aria-current': active ? 'page' : undefined,
             onClick: function () {
-              if (p.tab !== t.k || p.openEvent) {
-                if (p.playTabRitual) p.playTabRitual(t.k);
-                else if (typeof playTabRitual === 'function') playTabRitual(t.k);
-              }
               p.navigate(t.k, null);
             },
             className: 'btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium ' +
@@ -2847,29 +3228,24 @@
     var a = useState('all'), filter = a[0], setFilter = a[1];
     var b = useState(''), q = b[0], setQ = b[1];
     var c = useState(1), memberPage = c[0], setMemberPage = c[1];
+    var d = useState('all'), realmFilter = d[0], setRealmFilter = d[1];
     var memberListTop = useRef(null);
 
-    var FILTERS = [
-      { k: 'all', label: '全部' }, { k: 'male', label: '男' }, { k: 'female', label: '女' },
-      { k: 'qi', label: '練氣期' }, { k: 'foundation', label: '築基期' }, { k: 'golden', label: '結丹期' },
-      { k: 'nascent', label: '元嬰期' }, { k: 'transcendent', label: '化神期' }, { k: 'refined', label: '煉虛期' },
-      { k: 'fusion', label: '合體期' }, { k: 'mahayana', label: '大乘期' }, { k: 'tribulation', label: '渡劫' }
-    ];
-    function match(m, kk) {
-      if (kk === 'all') return true;
-      if (kk === 'male' || kk === 'female') return m.gender === kk;
-      return realmOf(m.level) === kk;
-    }
-    /* 一次掃描算出所有篩選計數（原本每顆篩選膠囊各自 filter 一遍名冊）。 */
-    var counts = { all: p.members.length, male: 0, female: 0 };
+    /* 篩選拆成「性別分段控制」＋「境界晶片橫向列」，兩者可同時套用 */
+    var GENDERS = [{ k: 'all', label: '全部' }, { k: 'male', label: '男' }, { k: 'female', label: '女' }];
+    var REALMS = ['qi', 'foundation', 'golden', 'nascent', 'transcendent', 'refined', 'fusion', 'mahayana', 'tribulation'];
+    /* 一次掃描算出所有篩選計數；境界數量跟著目前的性別篩選 */
+    var counts = { all: p.members.length, male: 0, female: 0 }, realmCounts = { all: 0 };
     p.members.forEach(function (m) {
       if (m.gender === 'male' || m.gender === 'female') counts[m.gender]++;
-      var r = realmOf(m.level); counts[r] = (counts[r] || 0) + 1;
+      if (filter !== 'all' && m.gender !== filter) return;
+      var r = realmOf(m.level); realmCounts[r] = (realmCounts[r] || 0) + 1; realmCounts.all++;
     });
     function countOf(kk) { return counts[kk] || 0; }
 
     var rows = byGender(p.members.filter(function (m) {
-      if (!match(m, filter)) return false;
+      if (filter !== 'all' && m.gender !== filter) return false;
+      if (realmFilter !== 'all' && realmOf(m.level) !== realmFilter) return false;
       var t = q.trim().toLowerCase();
       if (!t) return true;
       return (m.nickname || '').toLowerCase().indexOf(t) >= 0 || (m.referrer || '').toLowerCase().indexOf(t) >= 0;
@@ -2892,27 +3268,27 @@
           onClick: function () { if (p.needAdmin()) p.setModal({ type: 'member', row: null }); }
         }, '收錄弟子')
       }),
-      D('flex flex-col gap-3.5',
+      D('member-filters',
         D('relative',
           D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name: 'Search', size: 15 })),
           E('input', {
             value: q, onChange: function (ev) { setQ(ev.target.value); resetMemberPage(); },
-            placeholder: '搜尋道號、引薦人／備註…', className: INPUT + ' pl-11'
+            'aria-label': '搜尋弟子', placeholder: '搜尋道號、引薦人／備註…', className: INPUT + ' pl-11'
           })),
-        D('flex flex-wrap gap-1.5',
-          FILTERS.map(function (ff) {
-            var on = filter === ff.k;
-            return E('button', {
-              key: ff.k, 'aria-pressed': on, onClick: function () { setFilter(ff.k); resetMemberPage(); },
-              className: 'filter-tab btn rounded-full px-3.5 py-1.5 type-meta font-medium ' +
-                (on ? 'text-[var(--jade-100)]' : T3 + ' hover:text-[var(--mist-1)]'),
-              style: on ? {
-                background: 'linear-gradient(180deg, rgba(155,195,174,.20), rgba(155,195,174,.06))',
-                border: '1px solid rgba(155,195,174,.28)',
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,.12)'
-              } : { border: '1px solid var(--hair)' }
-            }, ff.label, S('num ml-2 type-caption', String(countOf(ff.k))));
-          }))),
+        D('seg-tabs', { role: 'group', 'aria-label': '性別篩選' },
+          GENDERS.map(function (gg) {
+            var on = filter === gg.k;
+            return E('button', { key: gg.k, type: 'button', 'aria-pressed': on, onClick: function () { setFilter(gg.k); resetMemberPage(); } },
+              gg.label, E('span', { className: 'seg-count' }, String(countOf(gg.k))));
+          })),
+        D('chip-row', { role: 'group', 'aria-label': '境界篩選' },
+          [E('button', { key: 'all', type: 'button', className: 'chip', 'aria-pressed': realmFilter === 'all', onClick: function () { setRealmFilter('all'); resetMemberPage(); } },
+            '全部境界', E('span', { className: 'seg-count' }, String(realmCounts.all)))].concat(
+          REALMS.filter(function (r) { return realmCounts[r] || realmFilter === r; }).map(function (r) {
+            var on = realmFilter === r;
+            return E('button', { key: r, type: 'button', className: 'chip', 'aria-pressed': on, onClick: function () { setRealmFilter(on ? 'all' : r); resetMemberPage(); } },
+              REALM_LABEL[r], E('span', { className: 'seg-count' }, String(realmCounts[r] || 0)));
+          })))),
       rows.length === 0
         ? D('mt-5', E(Empty, { icon: 'UserSearch', title: '名冊上沒有相符的弟子', hint: '換個條件或關鍵字，或按上方「收錄弟子」建檔。' }))
         : D('mt-5', { ref: memberListTop },
@@ -2937,13 +3313,22 @@
   function MemberCard(props) {
     var m = props.m, p = props.p;
     var isHighRealm = Number(m.level) >= 5;
+    function openCard() { p.setModal({ type: 'dharmaCard', target: m }); }
+    function editMember() { if (p.needAdmin()) p.setModal({ type: 'member', row: m }); }
+    function dismissMember() {
+      if (!p.needAdmin()) return;
+      p.setModal({
+        type: 'confirm', title: '除名弟子', danger: true, ok: '除名',
+        body: '確定要將「' + m.nickname + '」移出名冊？此動作無法復原，已入陣的名單不受影響。',
+        run: function () { return p.removeMember(m); }
+      });
+    }
     return D(CARD + ' ' + CARD_HOVER + (isHighRealm ? ' high-realm-card' : '') + ' member-card flex items-center gap-3.5 px-4 py-3.5',
       S('num w-5 shrink-0 text-center type-caption ' + T3, String(props.idx + 1)),
       E(Avatar, { name: m.nickname, g: m.gender }),
       D('min-w-0 flex-1',
         D('flex flex-wrap items-center gap-x-2 gap-y-1.5',
           S('member-name disp truncate type-name font-semibold ' + T1, m.nickname),
-          E(GenderTag, { g: m.gender }),
           E(LevelBadge, { level: m.level }),
           function () {
             var ad = (p.admins || []).find(function (a) { return (a.name || '').toLowerCase() === (m.nickname || '').toLowerCase(); });
@@ -2954,26 +3339,15 @@
               ad.mood ? E('span', { className: 'tier', style: moodStyle(ad.mood) }, ad.mood) : null);
           }()),
         m.referrer ? E('p', { className: 'mt-1.5 truncate type-caption ' + T3 }, '備註：' + m.referrer) : null),
+      /* 桌機：道照、編輯｜除名；手機：編輯＋「⋯」（道照、除名） */
       D('member-actions flex shrink-0 items-center gap-1',
-        E(Btn, {
-          variant: 'ghost', size: 'icon', icon: 'IdCard', ariaLabel: '生成修仙道照', title: '生成個人專屬修仙道照（分享小卡）',
-          onClick: function () { p.setModal({ type: 'dharmaCard', target: m }); }
-        }),
-        E(Btn, {
-          variant: 'ghost', size: 'icon', icon: 'Pencil', ariaLabel: '編輯',
-          onClick: function () { if (p.needAdmin()) p.setModal({ type: 'member', row: m }); }
-        }),
-        E(Btn, {
-          variant: 'ghost', size: 'icon', icon: 'Trash2', ariaLabel: '除名',
-          onClick: function () {
-            if (!p.needAdmin()) return;
-            p.setModal({
-              type: 'confirm', title: '除名弟子', danger: true, ok: '除名',
-              body: '確定要將「' + m.nickname + '」移出名冊？此動作無法復原，已入陣的名單不受影響。',
-              run: function () { return p.removeMember(m); }
-            });
-          }
-        })));
+        E(Btn, { variant: 'ghost', size: 'icon', icon: 'IdCard', ariaLabel: '生成修仙道照', title: '生成個人專屬修仙道照（分享小卡）', className: 'member-action-wide', onClick: openCard }),
+        E(Btn, { variant: 'ghost', size: 'icon', icon: 'Pencil', ariaLabel: '編輯', onClick: editMember }),
+        S('member-action-sep member-action-wide', { 'aria-hidden': 'true' }),
+        E(Btn, { variant: 'ghost', size: 'icon', icon: 'Trash2', ariaLabel: '除名', className: 'member-action-wide btn-danger-ghost', onClick: dismissMember }),
+        E(RowMenu, { className: 'member-action-narrow', label: m.nickname + ' 的更多操作', items: [
+          { icon: 'IdCard', label: '生成修仙道照', onClick: openCard },
+          { icon: 'Trash2', label: '除名', danger: true, onClick: dismissMember }] })));
   }
 
   /* ---------------- events list ---------------- */
@@ -2994,17 +3368,21 @@
           onClick: function () { p.setModal({ type: 'event', row: null }); }
         }, '開壇集結') : null
       }),
-      D('mb-5 flex flex-wrap gap-2', [['upcoming', '即將開打'], ['history', '歷史活動']].concat(p.isAdmin ? [['drafts', '草稿']] : []).map(function (item) {
+      /* 佈告分類：單行分段控制，數量用小徽章 */
+      D('seg-tabs mb-5', { role: 'group', 'aria-label': '佈告分類' }, [['upcoming', '即將開打'], ['history', '歷史活動']].concat(p.isAdmin ? [['drafts', '草稿']] : []).map(function (item) {
         return E('button', { key: item[0], type: 'button', 'aria-pressed': kind === item[0],
-          onClick: function () { p.navigate('events', null, false, item[0]); },
-          className: 'filter-tab btn rounded-full border border-[var(--hair)] px-4 py-2 type-body ' + (kind === item[0] ? JADE : T3)
-        }, item[1] + ' ' + groups[item[0]].length);
+          onClick: function () { p.navigate('events', null, false, item[0]); }
+        }, item[1], E('span', { className: 'seg-count' }, String(groups[item[0]].length)));
       })),
       p.events.length === 0
-        ? (p.isAdmin ? E(FirstRun, { p: p }) : E(Empty, { icon: 'CalendarX2', title: '目前沒有試煉佈告', hint: '請稍後再回來查看最新集結；若需刷卡進場可直接開啟門禁玉令。', action: E(Btn, { variant: 'soft', icon: 'QrCode', onClick: function () { p.setModal({ type: 'gateQr', date: todayKey() }); } }, '開啟門禁玉令（免開團通行證）') }))
+        ? (p.isAdmin ? E(FirstRun, { p: p }) : E(Empty, { icon: 'CalendarX2', title: '目前沒有試煉佈告', hint: '請稍後再回來查看最新集結。', note: '免開團也能自選日期開啟門禁 QR 通行證', action: E(Btn, { variant: 'soft', icon: 'QrCode', onClick: function () { p.setModal({ type: 'gateQr', date: todayKey() }); } }, '門禁玉令') }))
         : (rows.length ? D('grid gap-3.5', rows.map(function (ev) { return E(EventCard, { key: ev.id, ev: ev, p: p }); }))
           : E(Empty, { icon: 'CalendarDays', title: kind === 'drafts' ? '尚無草稿' : (kind === 'history' ? '尚無歷史活動' : '目前沒有即將開打的活動'),
-            hint: p.isAdmin ? '可用「開壇集結」新增活動，或切換上方分類查看。' : '請稍後查看，過往場次可在「歷史活動」找到。', action: kind === 'upcoming' ? E(Btn, { variant: 'soft', icon: 'QrCode', onClick: function () { p.setModal({ type: 'gateQr', date: todayKey() }); } }, '開啟門禁玉令（免開團通行證）') : null })),
+            hint: p.isAdmin ? '可用「開壇集結」新增活動，或切換上方分類查看。' : '請稍後查看，過往場次可在「歷史活動」找到。',
+            note: kind === 'upcoming' ? '免開團也能自選日期開啟門禁 QR 通行證' : null,
+            action: kind === 'upcoming' ? [
+              E(Btn, { key: 'qr', variant: 'soft', icon: 'QrCode', onClick: function () { p.setModal({ type: 'gateQr', date: todayKey() }); } }, '門禁玉令'),
+              E(Btn, { key: 'history', variant: 'ghost', icon: 'History', onClick: function () { p.navigate('events', null, false, 'history'); } }, '查看歷史活動')] : null })),
       D('event-calendar-section', E(TrialCalendar, { p: p })),
       p.logs.length ? D('mt-6 card-panel inlay p-5',
         D('mb-3 flex items-center gap-2 ' + T3, E(Icon, { name: 'History', size: 14 }), S('type-caption tracking-wide', '近期共編異動')),
@@ -3047,7 +3425,7 @@
             href: '/board.html?event=' + curEvent.id + '&view=tablet',
             target: '_blank',
             rel: 'noopener noreferrer',
-            className: 'btn qi inline-flex items-center gap-1.5 rounded-full border border-[rgba(201,169,97,.35)] bg-[linear-gradient(180deg,rgba(201,169,97,.20),rgba(201,169,97,.05))] px-4 py-2 text-xs font-bold text-[var(--gold)] shadow hover:scale-105 transition'
+            className: 'btn inline-flex items-center gap-1.5 rounded-full border border-[rgba(201,169,97,.35)] bg-[linear-gradient(180deg,rgba(201,169,97,.20),rgba(201,169,97,.05))] px-4 py-2 text-xs font-bold text-[var(--gold)] shadow hover:scale-105 transition'
           }, E(Icon, { name: 'Maximize2', size: 14 }), S('', '⛶ 另開全螢幕大板'))
         )
       }),
@@ -3233,7 +3611,7 @@
                   },
                   s.done ? E(Icon, { name: 'Check', size: 14 }) : S('num', String(s.n))),
                 S('disp text-[15.5px] font-semibold ' + (s.done ? JADE : T1), s.title),
-                s.go ? E(Icon, { name: 'ArrowRight', size: 14, className: T3 + ' transition-transform duration-500 [transition-timing-function:var(--ease)] group-hover:translate-x-1' }) : null),
+                s.go ? E(Icon, { name: 'ArrowRight', size: 14, className: T3 + ' transition-transform duration-300 ease-out group-hover:translate-x-1' }) : null),
               E('p', { className: 'text-[12px] leading-relaxed ' + T3 }, s.desc));
           }))));
   }
@@ -3259,7 +3637,7 @@
       className: CARD + ' ' + CARD_HOVER + ' event-card group min-w-0 w-full p-5 text-left sm:p-6'
     },
       D('event-card-header flex items-start gap-4',
-        E(DateSeal, { text: ev.dateText }),
+        E(DateSeal, { text: ev.dateText, date: ev.date }),
         D('event-card-copy min-w-0 flex-1',
           D('event-card-title-group flex flex-wrap items-center gap-2',
             E('h3', { className: 'event-title disp brush truncate text-[20px] font-bold leading-tight ' + T1 }, ev.title),
@@ -3271,10 +3649,9 @@
             metaLine('DollarSign', '$' + ev.fee + ' / 人'),
             metaLine('Users', ev.courts + ' 面場'))),
         D('hidden shrink-0 items-center gap-2.5 sm:flex',
-          E(CapacityPill, { value: going, cap: cap }),
           E(Icon, {
             name: 'ChevronRight', size: 18,
-            className: T3 + ' transition-transform duration-500 [transition-timing-function:var(--ease)] group-hover:translate-x-1 group-hover:text-[var(--jade-300)]'
+            className: T3 + ' transition-transform duration-300 ease-out group-hover:translate-x-1 group-hover:text-[var(--jade-300)]'
           }))),
       D('event-stats mt-4 grid grid-cols-4 gap-2',
         [['Check', '入陣', going, JADE], ['CircleHelp', '觀望', maybe, GOLD], ['Hourglass', '候補', wait, 'text-[var(--amethyst)]'], ['Gauge', '尚餘', Math.max(0, cap - going), T1]].map(function (x) {
@@ -3282,13 +3659,12 @@
             D('flex items-center gap-1.5 ' + T3, E(Icon, { name: x[0], size: 12 }), S('type-caption', x[1])),
             S('disp num mt-1.5 block text-[20px] font-semibold ' + x[3], String(x[2])));
         })),
+      /* 人數只在進度列表達一次：「29 / 35・83%」 */
       D('mt-5',
-        D('mb-2 flex items-center justify-between',
-          D('flex items-center gap-2.5',
-            S('type-caption tracking-wide ' + T3, '入陣進度'),
-            D('sm:hidden', E(CapacityPill, { value: going, cap: cap }))),
-          S('num type-caption font-medium ' + (over ? CIN : T3),
-            over ? '超出上限 ' + (going - cap) + ' 人' : pct + '%')),
+        D('event-progress-label',
+          S('type-caption tracking-wide ' + T3, '入陣進度'),
+          S('num type-meta font-medium ' + (over ? CIN : T1),
+            going + ' / ' + cap + '・' + (over ? '超出 ' + (going - cap) + ' 人' : pct + '%'))),
         flow(going, cap, true)));
     if (!p.isAdmin || p.eventList !== 'history' || !eventEnded(ev)) return card;
     return E('article', null, card,
@@ -3390,51 +3766,55 @@
       setRosterPage(Math.max(1, Math.min(rosterPageCount, next)));
       scrollListBelowHeader(rosterListTop);
     }
+    async function copyEventLink() {
+      var ok = await copyText(location.origin + '/console.html?event=' + encodeURIComponent(ev.id));
+      p.flash(ok ? '活動連結已複製' : '複製失敗，請複製網址列連結', ok ? 'ok' : 'bad');
+    }
+    function closeMenu(e) { var d = e && e.currentTarget && e.currentTarget.closest ? e.currentTarget.closest('details') : null; if (d) d.open = false; }
+    /* 點段落捷徑時先標示目標，平滑捲動途中不讓 scroll-spy 跳回別的段落 */
+    function pinSection(e, key) { var bar = e && e.currentTarget && e.currentTarget.parentNode; if (bar && bar.dataset) bar.dataset.pin = key + ':' + (Date.now() + 1200); }
+    function menuItem(icon, label, run, danger) {
+      return E('button', { type: 'button', role: 'menuitem', className: 'row-menu-item' + (danger ? ' is-danger' : ''), onClick: function (e) { closeMenu(e); run(); } },
+        E(Icon, { name: icon, size: 15 }), label);
+    }
 
     return D('',
-      D('event-detail-toolbar flex flex-wrap items-center justify-between gap-2 pb-5',
-        E(Btn, { variant: 'ghost', icon: 'ChevronLeft', onClick: function () { p.setOpenEventId(null); } }, '返回佈告欄'),
-        D('flex flex-wrap items-center gap-1.5',
+      /* 工具列：返回＋門禁碼；管理操作收進「⋯」 */
+      D('event-detail-toolbar',
+        E(Btn, { variant: 'ghost', icon: 'ChevronLeft', className: 'toolbar-back', onClick: function () { p.setOpenEventId(null); } }, '返回佈告欄'),
+        D('event-toolbar-actions',
           E(Btn, {
-            variant: gateQrOf(ev, p.venues) ? 'soft' : 'ghost', size: 'sm', icon: 'QrCode',
+            variant: gateQrOf(ev, p.venues) ? 'soft' : 'outline', size: 'sm', icon: 'QrCode',
             onClick: function () { p.setModal({ type: 'gateQr', ev: ev }); }
           }, '門禁碼'),
-          ev.publication !== 'draft' ? E(Btn, { variant: 'ghost', size: 'sm', icon: 'Link', onClick: async function () {
-            var ok = await copyText(location.origin + '/console.html?event=' + encodeURIComponent(ev.id));
-            p.flash(ok ? '活動連結已複製' : '複製失敗，請複製網址列連結', ok ? 'ok' : 'bad');
-          } }, '複製連結') : null,
-          p.isAdmin ? D('flex items-center gap-1',
-            E(Btn, {
-              variant: 'ghost', size: 'sm', icon: 'CopyPlus',
-              onClick: function () { var copy = Object.assign({}, ev, { id: undefined, date: '', dateText: '', roster: [] }); p.setModal({ type: 'event', row: copy, duplicate: true }); }
-            }, '複製開團'),
-            E(Btn, {
-              variant: 'ghost', size: 'sm', icon: 'Pencil',
-              onClick: function () { if (p.needAdmin()) p.setModal({ type: 'event', row: ev }); }
-            }, '修改集結'),
-            E(Btn, {
-              variant: 'ghost', size: 'sm', icon: 'Trash2',
-              onClick: function () {
+          !p.isAdmin && ev.publication !== 'draft' ? E(Btn, { variant: 'ghost', size: 'sm', icon: 'Link', onClick: copyEventLink }, '複製連結') : null,
+          p.isAdmin ? E('details', { className: 'row-menu' },
+            E('summary', { 'aria-label': '更多活動操作', title: '更多活動操作' }, E(Icon, { name: 'Ellipsis', size: 18 })),
+            D('row-menu-pop', { role: 'menu', 'aria-label': '活動操作' },
+              ev.publication !== 'draft' ? menuItem('Link', '複製連結', copyEventLink) : null,
+              menuItem('CopyPlus', '複製開團', function () { var copy = Object.assign({}, ev, { id: undefined, date: '', dateText: '', roster: [] }); p.setModal({ type: 'event', row: copy, duplicate: true }); }),
+              menuItem('Pencil', '修改集結', function () { if (p.needAdmin()) p.setModal({ type: 'event', row: ev }); }),
+              menuItem('Trash2', '撤除集結', function () {
                 if (!p.needAdmin()) return;
                 p.setModal({
                   type: 'confirm', title: '撤除集結', danger: true, ok: '撤除整場',
                   body: '將撤除「' + ev.dateText + ' ' + ev.title + '」與其 ' + roster.length + ' 筆入陣名單，無法復原。',
                   run: function () { return p.removeEvent(ev); }
                 });
-              }
-            }, '撤除')) : null)),
+              }, true))) : null)),
 
+      /* 黏性段落列：捲動時標示目前段落（scroll-spy 見 syncSectionSpy） */
       D('event-section-links', { role:'navigation', 'aria-label':'活動段落捷徑' },
-        E(Btn, { variant:'ghost', size:'sm', icon:'Users', onClick:function () { scrollListBelowHeader(rosterListTop); } }, '名單'),
-        E(Btn, { variant:'ghost', size:'sm', icon:'MapPin', onClick:function () { scrollListBelowHeader(locationTop); } }, '地點'),
-        E(Btn, { variant:'ghost', size:'sm', icon:'ScrollText', onClick:function () { scrollListBelowHeader(rulesTop); } }, '門規')),
+        E(Btn, { variant:'ghost', size:'sm', icon:'Users', spy:'roster', onClick:function (e) { pinSection(e, 'roster'); scrollListBelowHeader(rosterListTop); } }, '名單'),
+        E(Btn, { variant:'ghost', size:'sm', icon:'MapPin', spy:'location', onClick:function (e) { pinSection(e, 'location'); scrollListBelowHeader(locationTop); } }, '地點'),
+        E(Btn, { variant:'ghost', size:'sm', icon:'ScrollText', spy:'rules', onClick:function (e) { pinSection(e, 'rules'); scrollListBelowHeader(rulesTop); } }, '門規')),
 
       /* 主卡：Double-bezel 外殼 + 內核，真磨砂只用在這一張 */
       D('bezel feature-frame',
         D('event-summary core glass overflow-hidden p-6 sm:p-8',
           D('flex min-w-0 items-start',
             D('event-summary-heading flex min-w-0 items-start gap-4',
-              E(DateSeal, { text: ev.dateText }),
+              E(DateSeal, { text: ev.dateText, date: ev.date }),
               D('event-summary-copy min-w-0',
                 E('h2', { className: 'disp brush type-detail font-bold leading-tight ' + T1, style: { textWrap: 'balance' } }, ev.title),
                 D('event-summary-meta mt-3 flex flex-wrap items-center gap-x-5 gap-y-2',
@@ -3450,10 +3830,11 @@
           D('event-attendance',
             D('event-attendance-count',
               S('type-meta ' + T3, '已入陣'),
-              E('strong', { className:'disp num ' + (over ? CIN : T1) }, going.length + ' / ' + cap),
-              S('type-caption ' + T3, '男 ' + goMale + '・女 ' + goFemale)),
+              E('strong', { key: 'going-' + going.length, className:'disp num num-bump ' + (over ? CIN : T1) }, going.length + ' / ' + cap),
+              S('type-caption ' + T3, '男 ' + goMale + '・女 ' + goFemale),
+              going.length >= cap ? S('full-stamp', '額滿') : null),
             D('event-attendance-meta type-meta',
-              S(GOLD, '觀望 ' + maybe.length), S('text-[var(--amethyst)]', '候補 ' + wait.length))),
+              S('num num-bump tone-maybe', { key: 'maybe-' + maybe.length }, '觀望 ' + maybe.length), S('num num-bump tone-wait', { key: 'wait-' + wait.length }, '候補 ' + wait.length))),
           D('event-summary-progress', flow(going.length, cap)),
           D('event-summary-capacity type-caption ' + T3,
             S('', ev.courts + ' 面場 × ' + PER_COURT + ' 人 ＝ 上限 ' + cap + ' 人'),
@@ -3462,7 +3843,7 @@
             E(Icon, { name:'TriangleAlert', size:14, className:'shrink-0' }),
             '入陣人數超出場地上限，請改列候補或加開場地') : null)),
 
-      D('event-roster-heading flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hair)] pb-3', { ref: rosterListTop },
+      D('event-roster-heading flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hair)] pb-3', { ref: rosterListTop, 'data-spy-section': 'roster' },
         E('h3', { className: 'disp type-section font-semibold ' + T1 },
           E(Icon, { name: 'Users', size: 14, className: 'mr-1.5 inline' }), '出陣名單 (' + roster.length + ')')
       ),
@@ -3520,7 +3901,7 @@
 
       /* 地點資訊 + 門規 */
       D('event-info-grid mt-4 grid items-start gap-3.5 md:grid-cols-2',
-        D(SOFT_CARD + ' p-5', { ref:locationTop },
+        D(SOFT_CARD + ' p-5', { ref:locationTop, 'data-spy-section': 'location' },
           D('mb-4 flex items-center gap-2.5',
             E(Icon, { name: 'MapPin', size: 14, className: JADE }),
             E('h3', { className: 'disp type-section font-semibold ' + T1 }, '地點資訊')),
@@ -3553,11 +3934,11 @@
                     S('min-w-0 break-words', t));
                 })))
             : null),
-        D(SOFT_CARD + ' p-5', { ref:rulesTop },
+        D(SOFT_CARD + ' p-5', { ref:rulesTop, 'data-spy-section': 'rules' },
           D('mb-3 flex items-center gap-2.5',
-            E(Icon, { name: 'ClipboardList', size: 14, className: GOLD }),
+            E(Icon, { name: 'ClipboardList', size: 14, className: JADE }),
             E('h3', { className: 'disp type-section font-semibold ' + T1 }, '門規')),
-          E(RuleRows, { rules: rulesOf() })))
+          E(RuleRows, { rules: rulesOf(), limit: 4 })))
     );
   }
 
@@ -3571,16 +3952,19 @@
     }, E(Icon, { name:meta.icon, size:13 }), meta.short);
   }
 
+  /* 選中底色是同一塊指示塊，依 --idx 滑到對應格；顏色由容器上的狀態 token 帶入 */
   function RosterStatusSwitch(p) {
+    var idx = -1;
+    STATUSES.forEach(function (x, i) { if (x.k === p.status) idx = i; });
     return D('seg roster-status-switch shrink-0 rounded-xl border p-1',
-      { role: 'radiogroup', 'aria-label': p.name + ' 的出席狀態' },
+      { role: 'radiogroup', 'aria-label': p.name + ' 的出席狀態', style: idx < 0 ? null : Object.assign({ '--idx': idx }, STATUSES[idx].seg) },
+      idx < 0 ? null : E('span', { key: 'indicator', className: 'seg-indicator', 'aria-hidden': 'true' }),
       STATUSES.map(function (x) {
         var on = x.k === p.status;
         return E('button', {
           key: x.k, type: 'button', role: 'radio', 'aria-checked': on, 'data-on': on ? '1' : '0', 'data-status': x.k,
           onClick: function () { p.onChange(x.k); },
-          className: 'min-h-[34px] whitespace-nowrap px-2.5',
-          style: on ? x.seg : null
+          className: 'min-h-[34px] whitespace-nowrap px-2.5'
         }, on ? E('span', { className: 'mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle', style: { background: 'var(--tone)' } }) : null, x.short);
       }));
   }
@@ -3594,7 +3978,6 @@
       D('roster-copy min-w-0 flex-1 basis-[150px]',
         D('roster-identity flex flex-wrap items-center gap-x-2 gap-y-1.5',
           S('roster-name disp truncate type-name font-semibold ' + T1, r.nickname),
-          E(GenderTag, { g: r.gender }),
           E(LevelBadge, { level: r.level }),
           function () {
             var ad = (props.admins || []).find(function (a) { return (a.name || '').toLowerCase() === (r.nickname || '').toLowerCase(); });
@@ -4874,7 +5257,7 @@
             type: 'button',
             onClick: function () { setAlertSettingModal(true); },
             title: '設定仙門靈鐘推播模式與震動強度',
-            className: 'btn qi inline-flex h-8 items-center gap-1.5 rounded-full border border-[rgba(201,169,97,.35)] bg-[linear-gradient(180deg,rgba(201,169,97,.14),rgba(201,169,97,.04))] px-3 text-xs font-semibold text-[var(--gold)] hover:border-[rgba(201,169,97,.6)] hover:bg-[linear-gradient(180deg,rgba(201,169,97,.22),rgba(201,169,97,.08))] shadow-sm transition'
+            className: 'btn inline-flex h-8 items-center gap-1.5 rounded-full border border-[rgba(201,169,97,.35)] bg-[linear-gradient(180deg,rgba(201,169,97,.14),rgba(201,169,97,.04))] px-3 text-xs font-semibold text-[var(--gold)] hover:border-[rgba(201,169,97,.6)] hover:bg-[linear-gradient(180deg,rgba(201,169,97,.22),rgba(201,169,97,.08))] shadow-sm transition'
           },
             E(Icon, { name: (ALERT_LEVELS[alertLevel] ? ALERT_LEVELS[alertLevel].icon : 'Sliders'), size: 13 }),
             S('', (ALERT_LEVELS[alertLevel] ? ALERT_LEVELS[alertLevel].shortTitle : '強烈') + '提醒 ⚙')
@@ -4889,7 +5272,7 @@
               setTimeout(function () { setChimeTested(false); }, 3500);
             },
             title: '測試仙門靈鐘與震動，並解鎖瀏覽器音訊播放權限',
-            className: 'btn qi inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ' +
+            className: 'btn inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ' +
               (chimeTested ? 'border-[rgba(110,158,136,.5)] bg-[linear-gradient(180deg,rgba(110,158,136,.22),rgba(110,158,136,.06))] text-[var(--jade-100)] shadow-[0_0_12px_rgba(110,158,136,.3)]'
                           : 'border-[rgba(201,169,97,.35)] bg-[linear-gradient(180deg,rgba(201,169,97,.14),rgba(201,169,97,.04))] text-[var(--gold)] hover:border-[rgba(201,169,97,.6)] hover:bg-[linear-gradient(180deg,rgba(201,169,97,.22),rgba(201,169,97,.08))]')
           },
@@ -5535,26 +5918,26 @@
     return D('',
       E(PageHead, { eyebrow: '洞府場館', title: '場館資料庫', sub: '開團時一鍵帶入地址、面數與費用',
         action: E(Btn, { variant: 'primary', icon: 'MapPinPlus', onClick: function () { p.setModal({ type: 'venue', row: null }); } }, '新增場館') }),
-      p.venues.length ? D('grid gap-3.5 sm:grid-cols-2', p.venues.map(function (v) {
+      p.venues.length ? D('venue-grid', p.venues.map(function (v) {
         var used = p.events.filter(function (ev) { return ev.venueId === v.id || ev.place === venuePlace(v); });
         var total = used.reduce(function (n, ev) { return n + (ev.roster || []).filter(function (r) { return r.status === 'going'; }).length; }, 0);
         var avg = used.length ? Math.round(total / used.length * 10) / 10 : 0;
-        return D(CARD + ' p-5', { key: v.id },
+        return D(CARD + ' venue-card p-5', { key: v.id },
           D('venue-heading flex items-start gap-3', E(Bubble, { name: 'MapPinned' }),
-            D('min-w-0 flex-1', E('h3', { className: 'venue-name disp text-[17px] font-semibold ' + T1 }, v.name),
-              E('p', { className: 'venue-address mt-1 text-[12px] ' + T3 }, v.address || '尚未填寫地址')),
+            D('min-w-0 flex-1', E('h3', { className: 'venue-name disp type-name font-semibold ' + T1 }, v.name),
+              E('p', { className: 'venue-address mt-1 type-caption ' + T3 }, v.address || '尚未填寫地址')),
             D('venue-actions flex gap-1',
               E(Btn, { variant: 'ghost', size: 'icon', icon: 'Pencil', ariaLabel: '編輯場館', onClick: function () { p.setModal({ type: 'venue', row: v }); } }),
               E(Btn, { variant: 'ghost', size: 'icon', icon: 'Trash2', ariaLabel: '移除場館', onClick: function () { p.setModal({ type: 'confirm', title: '移除場館', danger: true, ok: '移除', body: '移除「' + v.name + '」？既有活動仍會保留原地點文字。', run: function () { return p.removeVenue(v); } }); } }))),
-          D('mt-4 grid grid-cols-3 gap-2',
+          D('venue-stats mt-4 grid grid-cols-3 gap-2',
             [['場館紀錄', used.length + ' 場'], ['平均出席', avg + ' 人'], ['預設配置', v.defaultCourts + ' 面・$' + v.defaultFee]].map(function (x) {
-              return D('rounded-2xl inlay p-3', { key: x[0] }, E('p', { className: 'text-[10px] ' + T3 }, x[0]), E('p', { className: 'num mt-1.5 text-[13px] font-semibold ' + T1 }, x[1]));
+              return D('rounded-2xl inlay p-3', { key: x[0] }, E('p', { className: 'type-caption ' + T3 }, x[0]), E('p', { className: 'num mt-1 type-meta font-semibold ' + T1 }, x[1]));
             })),
-          (v.parking || v.facilities || v.note) ? D('mt-4 grid gap-1.5 text-[12px] leading-relaxed ' + T2,
+          (v.parking || v.facilities || v.note) ? D('mt-4 grid gap-1.5 type-meta leading-relaxed ' + T2,
             v.parking ? E('p', null, '停車｜' + v.parking) : null,
             v.facilities ? E('p', null, '設施｜' + v.facilities) : null,
             v.note ? E('p', null, '提醒｜' + v.note) : null) : null,
-          v.mapUrl ? E('a', { href: v.mapUrl, target: '_blank', rel: 'noopener', className: 'mt-4 inline-flex items-center gap-2 text-[12px] ' + JADE }, E(Icon, { name: 'Navigation', size: 13 }), '開啟導航') : null);
+          v.mapUrl ? E('a', { href: v.mapUrl, target: '_blank', rel: 'noopener', className: 'tap-44 mt-4 inline-flex items-center gap-2 type-meta ' + JADE }, E(Icon, { name: 'Navigation', size: 14 }), '開啟導航') : null);
       })) : E(Empty, { icon: 'MapPinned', title: '尚未建立場館', hint: '先新增常用球館，下次開團就能直接帶入資料。' }));
   }
 
@@ -6209,6 +6592,8 @@
     });
     var f = st[0], setF = st[1];
     var guard = useFormGuard(p, f);
+    /* 選填區塊只在開啟時決定一次是否展開，之後交給使用者自行收合 */
+    var foldOpen = useRef({ deadline: !!(f.signupDeadline || f.cancellationDeadline), qr: !!f.gateQr });
     function up(kk, v) { setF(function (x) { var n = Object.assign({}, x); n[kk] = v; return n; }); }
 
     function handlePaste(ev) {
@@ -6254,67 +6639,88 @@
         }, f.publication === 'draft' ? '儲存草稿' : (isNew ? '公開開壇' : '儲存'))
       ]
     },
-      D('grid grid-cols-1 gap-5 sm:grid-cols-2', { onPaste: handlePaste },
-        p.modal.duplicate ? D('sm:col-span-2 flex items-start gap-3 rounded-2xl border border-[rgba(163,204,185,.22)] bg-[rgba(108,160,135,.10)] px-4 py-3 text-[12.5px] leading-5 ' + T2,
+      /* 表單分成五組：基本資訊／時間與期限／場地與費用／補充事項／門禁 QR；選填的期限與 QR 預設收合 */
+      D('event-form', { onPaste: handlePaste },
+        p.modal.duplicate ? D('mb-5 flex items-start gap-3 rounded-2xl border border-[rgba(163,204,185,.22)] bg-[rgba(108,160,135,.10)] px-4 py-3 type-meta leading-5 ' + T2,
           E(Icon, { name: 'CopyPlus', size: 16, className: 'mt-0.5 shrink-0 text-[var(--jade-3)]' }),
           D(null, E('strong', { className: T1 }, '建立獨立活動'), E('p', { className: 'mt-0.5 ' + T3 }, '日期與出席名單會保持空白；其他設定可在下方調整。'))
         ) : null,
-        D('sm:col-span-2', E(Field, { label: '試煉名稱' },
-          E('input', {
-            value: f.title, onChange: function (ev) { up('title', ev.target.value); },
-            placeholder: '例如：中秋節羽球團', className: INPUT, autoFocus: true
-          }))),
-        D('sm:col-span-2', E(Field, { label: '公開狀態' }, E('select', { value: f.publication || 'published', className: INPUT, onChange: function (e) { up('publication', e.target.value); } },
-          E('option', { value: 'published' }, '公開・球友可查看'), E('option', { value: 'draft' }, '草稿・僅管理者可查看')))),
-        E(Field, { label: p.modal.duplicate ? '新活動日期（必填）' : '活動日期' },
-          E('input', {
-            type: 'date', value: f.date || '', onChange: function (ev) { var value = ev.target.value; setF(function (old) { return Object.assign({}, old, { date: value, dateText: displayEventDate(value) }); }); },
-            className: INPUT, 'data-copy-date': p.modal.duplicate ? 'true' : undefined
-          })),
-        E(Field, { label: '場地面數' },
-          D('flex items-center gap-2.5',
-            E('input', {
-              type: 'number', min: 1, max: 12, value: f.courts,
-              onChange: function (ev) { up('courts', ev.target.value); }, className: INPUT
-            }),
-            E('span', { className: 'tier shrink-0 whitespace-nowrap', style: TIER_STYLE.mid }, '上限 ' + capacityOf(f.courts) + ' 人'))),
-        E(Field, { label: '開始時間' },
-          E('input', { type: 'time', value: f.startTime, onChange: function (ev) { up('startTime', ev.target.value); }, className: INPUT })),
-        E(Field, { label: '結束時間（須晚於開始時間）' },
-          E('input', { type: 'time', value: f.endTime, onChange: function (ev) { up('endTime', ev.target.value); }, className: INPUT })),
-        E(Field, { label: '報名截止（台灣時間・選填）' }, E('input', { type: 'datetime-local', value: f.signupDeadline || '', max: startsAt || undefined, className: INPUT, onChange: function (e) { up('signupDeadline', e.target.value); } })),
-        E(Field, { label: '免費取消期限（台灣時間・選填）' }, E('input', { type: 'datetime-local', value: f.cancellationDeadline || '', max: startsAt || undefined, className: INPUT, onChange: function (e) { up('cancellationDeadline', e.target.value); } })),
-        E('p', { className: 'sm:col-span-2 text-xs ' + (deadlineOk ? T3 : CIN) }, deadlineOk ? '報名截止後顯示停止收人；管理者仍可調整名單。免費取消期限僅供規則告知，不會自動扣款。' : '報名截止及免費取消期限都不可晚於活動開始。'),
-        p.venues.length ? D('sm:col-span-2', E(Field, { label: '從洞府場館帶入（選填）' },
+        /* 即時摘要：面數、上限、費用與時間一眼確認 */
+        D('event-form-summary', { 'aria-live': 'polite' },
+          E(Icon, { name: 'Users', size: 15 }),
+          S('num', (Number(f.courts) || 0) + ' 面 × ' + PER_COURT + ' 人＝' + capacityOf(f.courts) + ' 人'),
+          S('num', '・$' + (f.fee === '' ? '—' : f.fee) + '／人'),
+          S('num', f.date ? '・' + (f.dateText || f.date) + ' ' + f.startTime + '–' + f.endTime : '・尚未選擇日期')),
+        E('fieldset', { className: 'form-section' },
+          E('legend', { className: 'form-section-title' }, '基本資訊'),
+          D('form-grid',
+            D('form-span', E(Field, { label: '試煉名稱' },
+              E('input', {
+                value: f.title, onChange: function (ev) { up('title', ev.target.value); },
+                placeholder: '例如：中秋節羽球團', className: INPUT, autoFocus: true
+              }))),
+            D('form-span', E(Field, { label: '公開狀態' }, E('select', { value: f.publication || 'published', className: INPUT, onChange: function (e) { up('publication', e.target.value); } },
+              E('option', { value: 'published' }, '公開・球友可查看'), E('option', { value: 'draft' }, '草稿・僅管理者可查看')))))),
+        E('fieldset', { className: 'form-section' },
+          E('legend', { className: 'form-section-title' }, '時間與期限'),
+          D('form-grid',
+            D('form-span', E(Field, { label: p.modal.duplicate ? '新活動日期（必填）' : '活動日期' },
+              E('input', {
+                type: 'date', value: f.date || '', onChange: function (ev) { var value = ev.target.value; setF(function (old) { return Object.assign({}, old, { date: value, dateText: displayEventDate(value) }); }); },
+                className: INPUT, 'data-copy-date': p.modal.duplicate ? 'true' : undefined
+              }))),
+            E(Field, { label: '開始時間' },
+              E('input', { type: 'time', value: f.startTime, onChange: function (ev) { up('startTime', ev.target.value); }, className: INPUT })),
+            E(Field, { label: '結束時間（須晚於開始時間）' },
+              E('input', { type: 'time', value: f.endTime, onChange: function (ev) { up('endTime', ev.target.value); }, className: INPUT })),
+            E('details', { className: 'form-fold form-span', open: foldOpen.current.deadline || undefined },
+              E('summary', null, S('', '報名截止與免費取消期限'), S('form-fold-hint', (f.signupDeadline || f.cancellationDeadline) ? '已設定' : '選填')),
+              D('form-fold-body form-grid',
+                E(Field, { label: '報名截止（台灣時間・選填）' }, E('input', { type: 'datetime-local', value: f.signupDeadline || '', max: startsAt || undefined, className: INPUT, onChange: function (e) { up('signupDeadline', e.target.value); } })),
+                E(Field, { label: '免費取消期限（台灣時間・選填）' }, E('input', { type: 'datetime-local', value: f.cancellationDeadline || '', max: startsAt || undefined, className: INPUT, onChange: function (e) { up('cancellationDeadline', e.target.value); } })))),
+            E('p', { className: 'form-span type-caption ' + (deadlineOk ? T3 : CIN) }, deadlineOk ? '報名截止後顯示停止收人；管理者仍可調整名單。免費取消期限僅供規則告知，不會自動扣款。' : '報名截止及免費取消期限都不可晚於活動開始。'))),
+        E('fieldset', { className: 'form-section' },
+          E('legend', { className: 'form-section-title' }, '場地與費用'),
+          D('form-grid',
+        p.venues.length ? D('form-span', E(Field, { label: '從洞府場館帶入（選填）' },
           E('select', { value: f.venueId || '', className: INPUT, onChange: function (ev) {
             var id = ev.target.value, v = p.venues.find(function (x) { return x.id === id; });
             setF(function (old) { return Object.assign({}, old, v ? { venueId: v.id, place: venuePlace(v), courts: v.defaultCourts, fee: v.defaultFee,
               gateQr: v.gateQr || '', gateQrFrom: v.gateQrFrom || '', gateQrDate: v.gateQrDate || '', gateQrVenue: v.id }
               : { venueId: '', gateQr: '', gateQrFrom: '', gateQrDate: '', gateQrVenue: '' }); });
           } }, [E('option', { key: '', value: '' }, '自行輸入地點')].concat(p.venues.map(function (v) { return E('option', { key: v.id, value: v.id }, v.name); }))))) : null,
-        D('sm:col-span-2', E(Field, { label: '地點' },
-          E('input', { value: f.place, onChange: function (ev) { setF(function (old) { return Object.assign({}, old, { place: ev.target.value, venueId: '', gateQr: '', gateQrFrom: '', gateQrDate: '', gateQrVenue: '' }); }); }, className: INPUT }))),
-        E(Field, { label: '每人費用（元）' },
-          E('input', { type: 'number', min: 0, step: 10, value: f.fee, onChange: function (ev) { up('fee', ev.target.value); }, className: INPUT })),
-        D('sm:col-span-2', E(Field, { label: '補充事項（可換行或用「｜」分成多條）' },
-          E('textarea', {
-            rows: 3,
-            value: f.note, onChange: function (ev) { up('note', ev.target.value); },
-            placeholder: '例如：用球：輝鷹2號或同級距球款（可按 Enter 換行或用「｜」分成多條）',
-            className: INPUT + ' min-h-[5.5rem] resize-y leading-relaxed'
-          }))),
-        D('sm:col-span-2 rounded-2xl border border-[rgba(255,255,255,.08)] bg-[rgba(255,255,255,.02)] p-4',
-          D('flex items-center justify-between gap-2 mb-3',
-            D('flex items-center gap-2',
-              E(Icon, { name: 'QrCode', size: 16, className: 'text-[var(--jade-3)]' }),
-              E('span', { className: 'text-sm font-semibold ' + T1 }, ('門禁 QR Code（系統內建公用碼・' + DEFAULT_GATE_QR_MONTH.replace('-', ' 年 ') + ' 月＋全日期公式連續推算）'))
-            ),
-            f.gateQr ? E(Btn, {
+            D('form-span', E(Field, { label: '地點' },
+              E('input', { value: f.place, onChange: function (ev) { setF(function (old) { return Object.assign({}, old, { place: ev.target.value, venueId: '', gateQr: '', gateQrFrom: '', gateQrDate: '', gateQrVenue: '' }); }); }, className: INPUT }))),
+            E(Field, { label: '場地面數' },
+              D('flex items-center gap-2.5',
+                E('input', {
+                  type: 'number', min: 1, max: 12, value: f.courts,
+                  onChange: function (ev) { up('courts', ev.target.value); }, className: INPUT
+                }),
+                E('span', { className: 'tier shrink-0 whitespace-nowrap', style: TIER_STYLE.mid }, '上限 ' + capacityOf(f.courts) + ' 人'))),
+            E(Field, { label: '每人費用（元）' },
+              E('input', { type: 'number', min: 0, step: 10, value: f.fee, onChange: function (ev) { up('fee', ev.target.value); }, className: INPUT })))),
+        E('fieldset', { className: 'form-section' },
+          E('legend', { className: 'form-section-title' }, '補充事項'),
+          E(Field, { label: '說明（可換行或用「｜」分成多條）' },
+            E('textarea', {
+              rows: 3,
+              value: f.note, onChange: function (ev) { up('note', ev.target.value); },
+              placeholder: '例如：用球：輝鷹2號或同級距球款（可按 Enter 換行或用「｜」分成多條）',
+              className: INPUT + ' min-h-[5.5rem] resize-y leading-relaxed'
+            }))),
+        E('details', { className: 'form-fold form-qr', open: foldOpen.current.qr || undefined },
+          E('summary', null,
+            D('flex min-w-0 items-center gap-2',
+              E(Icon, { name: 'QrCode', size: 16, className: 'shrink-0 text-[var(--jade-300)]' }),
+              E('span', { className: 'min-w-0' }, ('門禁 QR Code（系統內建公用碼・' + DEFAULT_GATE_QR_MONTH.replace('-', ' 年 ') + ' 月＋全日期公式連續推算）'))),
+            S('form-fold-hint shrink-0', f.gateQr ? '已設定' : '選填')),
+          D('form-fold-body',
+          f.gateQr ? D('mb-3 flex justify-end', E(Btn, {
               variant: 'danger', size: 'sm', icon: 'Trash2',
               onClick: function () { up('gateQr', ''); }
-            }, '清除 QR 碼') : null
-          ),
-          E('p', { className: 'mb-3 text-xs leading-relaxed ' + T3 }, '亞伯林振興店活動會依活動日期自動以線性同餘公式連續產生門禁 QR Code，不需手動填寫起迄日或上傳圖片；僅在需要強制覆蓋自訂圖片時才需設定下方欄位。'),
+            }, '清除 QR 碼')) : null,
+          E('p', { className: 'mb-3 type-caption leading-relaxed ' + T3 }, '亞伯林振興店活動會依活動日期自動以線性同餘公式連續產生門禁 QR Code，不需手動填寫起迄日或上傳圖片；僅在需要強制覆蓋自訂圖片時才需設定下方欄位。'),
           D('grid grid-cols-1 sm:grid-cols-2 gap-3',
             E(Field, { label: 'QR 碼有效起日' }, E('input', { type: 'date', value: f.gateQrFrom || '', className: INPUT, onChange: function (ev) { up('gateQrFrom', ev.target.value); } })),
             E(Field, { label: 'QR 碼有效迄日' },
@@ -6356,7 +6762,7 @@
               D('text-[11px] ' + T3, '有效日期：' + (f.gateQrDate || f.date || '當日') + '（前台將為球友提供高對比全螢幕掃描彈窗）')
             )
           ) : null
-        )
+        ))
       ));
   }
 
@@ -6745,7 +7151,71 @@
         (two && !match) ? E('p', { className: 'text-[12px] font-medium ' + CIN }, '兩次輸入不一致。') : null));
   }
 
-  function start() { ReactDOM.createRoot(document.getElementById('root')).render(E(App)); }
+  /* ---------------- 版面外框：手機頁首收合、黏性高度、段落 scroll-spy、「⋯」選單 ---------------- */
+  var _chrome = { y: 0, raf: 0, ro: null };
+  function syncSectionSpy() {
+    var bar = document.querySelector('.event-section-links');
+    if (!bar) return;
+    var links = bar.querySelectorAll('[data-spy]'), line = bar.getBoundingClientRect().bottom + 24, active = null, activeTop = -Infinity;
+    for (var i = 0; i < links.length; i++) {
+      var section = document.querySelector('[data-spy-section="' + links[i].getAttribute('data-spy') + '"]');
+      if (!section) continue;
+      var top = section.getBoundingClientRect().top;
+      /* 地點與門規在桌機並排時頂端相同，保留前一個 */
+      if (top <= line && top > activeTop + 4) { active = links[i].getAttribute('data-spy'); activeTop = top; }
+    }
+    var pin = (bar.dataset.pin || '').split(':');
+    if (pin[0] && Number(pin[1]) > Date.now()) active = pin[0];
+    for (var j = 0; j < links.length; j++) {
+      if (links[j].getAttribute('data-spy') === active) links[j].setAttribute('aria-current', 'location');
+      else links[j].removeAttribute('aria-current');
+    }
+  }
+  function syncChrome() {
+    _chrome.raf = 0;
+    var root = document.documentElement, y = window.scrollY || 0, dy = y - _chrome.y;
+    var header = document.querySelector('.site-header');
+    if (header && !_chrome.ro && window.ResizeObserver) { _chrome.ro = new ResizeObserver(queueChrome); _chrome.ro.observe(header); }
+    if ((window.innerWidth >= 768 && window.innerHeight > 500) || y < 96) root.dataset.header = 'shown';
+    else if (dy > 6) root.dataset.header = 'hidden';
+    else if (dy < -6) root.dataset.header = 'shown';
+    if (Math.abs(dy) > 6 || y < 96) _chrome.y = y;
+    root.style.setProperty('--sticky-top', (root.dataset.header === 'hidden' || !header ? 0 : header.offsetHeight) + 'px');
+    syncSectionSpy();
+  }
+  function queueChrome() { if (!_chrome.raf) _chrome.raf = requestAnimationFrame(syncChrome); }
+  function installChrome() {
+    window.addEventListener('scroll', queueChrome, { passive: true });
+    window.addEventListener('resize', queueChrome);
+    document.addEventListener('visibilitychange', function () { document.documentElement.classList.toggle('is-page-hidden', document.hidden); });
+    document.addEventListener('click', function (e) {
+      var menus = document.querySelectorAll('details.row-menu[open]');
+      for (var i = 0; i < menus.length; i++) {
+        if (!menus[i].contains(e.target) || (e.target.closest && e.target.closest('.row-menu-pop'))) menus[i].open = false;
+      }
+      queueChrome();
+    });
+    /* 選單靠近畫面底部（或手機底部分頁列）時改往上開，避免被遮住 */
+    document.addEventListener('toggle', function (e) {
+      var menu = e.target;
+      if (!menu.matches || !menu.matches('details.row-menu')) return;
+      menu.removeAttribute('data-up');
+      if (!menu.open) return;
+      var pop = menu.querySelector('.row-menu-pop');
+      var nav = document.querySelector('.site-header .site-nav');
+      var limit = window.innerHeight;
+      if (nav && getComputedStyle(nav).position === 'fixed') limit = Math.min(limit, nav.getBoundingClientRect().top);
+      if (pop && pop.getBoundingClientRect().bottom > limit - 8 && menu.getBoundingClientRect().top - pop.offsetHeight > 72) menu.setAttribute('data-up', '');
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      var open = document.querySelector('details.row-menu[open]');
+      if (open) { open.open = false; var summary = open.querySelector('summary'); if (summary) summary.focus(); }
+    });
+    queueChrome();
+  }
+
+  function start() { installChrome(); ReactDOM.createRoot(document.getElementById('root')).render(E(App)); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();
