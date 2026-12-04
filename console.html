@@ -1354,7 +1354,43 @@
   /* 入殿劍陣：函式庫載入前不顯示黑幕 */
   .enter-canvas-ritual.is-pending{opacity:0;pointer-events:none}
   .console-rite-frame{transition:opacity 150ms var(--ease-in)}
+  /* 儀式收尾：入宗禮與開團／額滿儀式結束時 150ms 淡出回到內容 */
+  .console-rite-frame.is-leaving{opacity:0;pointer-events:none}
+  #cinematic-fx.is-leaving{opacity:0;pointer-events:none;transition:opacity 150ms var(--ease-in)}
 .tone-maybe{color:var(--status-maybe)}.tone-wait{color:var(--status-wait)}.tap-44{min-height:44px}
+  /* 換頁過場：支援 View Transitions 的瀏覽器讓舊畫面 120ms 淡出，新內容沿用 page-in 的 220ms 淡入上移 */
+  ::view-transition-old(root){animation:vt-fade-out 120ms var(--ease-in) both}
+  ::view-transition-new(root){animation:none}
+  @keyframes vt-fade-out{to{opacity:0}}
+  /* 活動段落列：主標題捲到段落列後方時，在列首顯示精簡活動名稱 */
+  .event-section-title{display:block;flex:0 1 auto;align-self:center;min-width:0;max-width:0;padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:0;color:var(--text-1);font:600 14px/1.4 'Noto Serif TC',serif;letter-spacing:.04em;transition:max-width var(--dur-base) var(--ease-out),padding var(--dur-base) var(--ease-out),opacity var(--dur-fast) var(--ease-out)}
+  .event-section-links[data-titled] .event-section-title{max-width:38%;padding:0 8px 0 10px;opacity:1}
+  /* 載入骨架：尺寸對齊實際版面，資料到達時只換內容不換位置 */
+  .skeleton-page .skeleton{border-radius:14px}
+  .skel-eyebrow{width:88px;height:32px;margin-bottom:8px;border-radius:999px!important}
+  .skel-title{width:min(60%,10rem);height:42px}
+  .skel-sub{width:min(100%,18rem);height:24px;margin-top:10px}
+  .skel-action{width:140px;height:40px;border-radius:999px!important}
+  .skel-seg{width:min(100%,320px);height:50px;margin-bottom:20px}
+  .skel-card{height:250px;border-radius:var(--radius-card)!important}
+  .skel-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:12px}
+  .skel-back{width:120px;height:40px}
+  .skel-chip{width:96px;height:36px;border-radius:999px!important}
+  .skel-links{height:50px;margin-bottom:16px;border-radius:16px!important}
+  .skel-feature{height:258px;border-radius:calc(var(--radius-card) + 7px)!important}
+  .skeleton-note{margin-top:16px;text-align:center}
+  .site-nav.is-pending{pointer-events:none}.site-nav.is-pending>button{opacity:.55}
+  html[data-theme="light"] .skeleton{background:rgba(70,58,38,.1);box-shadow:inset 0 0 0 1px rgba(70,58,38,.06)}
+  html[data-theme="light"] .skeleton::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent)}
+  @media(max-width:640px){.skel-sub{height:26px}.skel-action{height:44px}.skel-card{height:336px}.skel-back{height:44px}.skel-links{height:54px}.skel-feature{height:312px}}
+  @media(max-width:479px){.skel-action{width:100%}.skel-card{height:358px}.skel-feature{height:360px}}
+  /* 桌機捲軸出現或消失（骨架→內容、開關視窗）時，內容不左右位移 */
+  html{scrollbar-gutter:stable}
+  @media(max-width:520px){
+    .event-section-links[data-titled] .event-section-title{flex:1 1 auto;max-width:100%;padding:0 4px 0 8px}
+    /* 窄螢幕讓出空間給標題：捷徑只留圖示；文字以 font-size:0 收起，仍保留給讀屏的按鈕名稱 */
+    .event-section-links[data-titled] .btn{flex:0 0 44px;gap:0;padding-left:0;padding-right:0;font-size:0}
+  }
 </style>
 
 </head>
@@ -2062,10 +2098,10 @@
       type: 'button', onClick: p.onClick, disabled: p.disabled || busy, title: p.title, 'aria-label': p.ariaLabel, 'data-spy': p.spy,
       className: 'group/btn ' + BTN + ' ' + BTN_SIZE[p.size || 'md'] + ' ' + BTN_VAR[p.variant || 'outline'] + ' ' + (p.className || '')
     },
-      p.icon ? E(Icon, { name: p.icon, size: p.size === 'xs' ? 11 : (p.size === 'sm' ? 13 : 15), stroke: 1.5 }) : null,
+      p.icon ? E(Icon, { name: p.icon, size: p.size === 'xs' || p.size === 'sm' ? 14 : 16, stroke: 1.5 }) : null,
       busy && p.variant === 'primary' ? '處理中…' : p.children,
       /* button-in-button：主要行動的尾端圖示包在自己的圓形裡 */
-      p.nub ? D('nub', E(Icon, { name: p.nub, size: 12, stroke: 1.5 })) : null);
+      p.nub ? D('nub', E(Icon, { name: p.nub, size: 14, stroke: 1.5 })) : null);
   }
 
   var INPUT = 'form-control w-full rounded-2xl px-4 py-3 outline-none';
@@ -2102,13 +2138,13 @@
   /* 列表「⋯」選單：原生 details，點外面或按 Esc 會由全域監聽收起 */
   function RowMenu(p) {
     return E('details', { className: 'row-menu ' + (p.className || '') },
-      E('summary', { 'aria-label': p.label, title: p.label }, E(Icon, { name: 'Ellipsis', size: 18 })),
+      E('summary', { 'aria-label': p.label, title: p.label }, E(Icon, { name: 'Ellipsis', size: 20 })),
       D('row-menu-pop', { role: 'menu', 'aria-label': p.label },
         p.items.filter(Boolean).map(function (it, i) {
           return E('button', {
             key: i, type: 'button', role: 'menuitem', className: 'row-menu-item' + (it.danger ? ' is-danger' : ''),
             onClick: function (e) { var d = e.currentTarget.closest('details'); if (d) d.open = false; it.onClick(e); }
-          }, E(Icon, { name: it.icon, size: 15 }), it.label);
+          }, E(Icon, { name: it.icon, size: 16 }), it.label);
         })));
   }
 
@@ -2239,7 +2275,7 @@
         ? { '--tc': 'var(--gold)', '--tb': 'rgba(201,169,97,.3)', '--th': 'rgba(201,169,97,.15)', '--tl': 'rgba(201,169,97,.04)' }
         : { '--tc': 'var(--jade-300)', '--tb': 'rgba(155,195,174,.26)', '--th': 'rgba(155,195,174,.13)', '--tl': 'rgba(155,195,174,.03)' });
     return E('span', { className: 'tier', style: st },
-      E(Icon, { name: 'Users', size: 11 }),
+      E(Icon, { name: 'Users', size: 14 }),
       S('num', String(p.value) + ' / ' + String(p.cap)));
   }
 
@@ -2330,7 +2366,23 @@
         p.footer ? D('modal-footer shrink-0 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--hair)] bg-[rgba(6,10,12,.35)] px-5 py-3.5 sm:px-6 sm:py-4', p.footer) : null)), document.body);
   }
 
-  function LoadingSkeleton() { return D('grid gap-4 py-5',{role:'status','aria-label':'正在讀取管理資料'},D('grid gap-3 sm:grid-cols-[1fr_auto]',D('skeleton h-9 w-44 rounded-xl'),D('skeleton h-10 w-28 rounded-full')),D('skeleton h-20 rounded-[20px]'),D('skeleton h-44 rounded-[20px]'),D('grid gap-3 sm:grid-cols-2',D('skeleton h-32 rounded-[20px]'),D('skeleton h-32 rounded-[20px]')),E('p',{className:'mt-2 text-center text-[12px] ' + T3},'正在接引宗門靈脈…')); }
+  /* 載入骨架：依網址畫出與實際版面同尺寸的骨架（列表＝頁首＋分類＋卡片；活動頁＝工具列＋段落列＋主卡），載入完成時不跳動 */
+  function LoadingSkeleton(p) {
+    var status = { role: 'status', 'aria-label': '正在讀取管理資料' };
+    var note = E('p', { className: 'skeleton-note type-caption ' + T3 }, '正在接引宗門靈脈…');
+    if (p && p.event) return D('skeleton-page', status,
+      D('skel-toolbar', D('skeleton skel-back'), D('skeleton skel-chip')),
+      D('skeleton skel-links'),
+      D('skeleton skel-feature'),
+      note);
+    return D('skeleton-page', status,
+      D('page-head',
+        D('page-head-copy', D('skeleton skel-eyebrow'), D('skeleton skel-title'), D('skeleton skel-sub')),
+        D('page-head-action', D('skeleton skel-action'))),
+      D('skeleton skel-seg'),
+      D('grid gap-3.5', D('skeleton skel-card'), D('skeleton skel-card')),
+      note);
+  }
 
   /* ---------------- 仙道分頁御劍轉場動效 (Cinematic Tab Transitions · 凡人修仙傳原著真傳法寶 + 100% 螢幕正中央鎖定) ---------------- */
   function getSwordSvg() {
@@ -2364,13 +2416,17 @@
   var _tabRitualTimer = null;
   var _tabLastPlayed = {};
   /* 全螢幕儀式只在「開壇成功」與「名單額滿」觸發（見 playCeremony）；完整特效等級才播放，點擊或 Esc 立即略過 */
-  function endTabRitual() {
+  function endTabRitual(immediate) {
     var overlay = document.getElementById('cinematic-fx');
     if (_tabRitualTimer) clearTimeout(_tabRitualTimer);
     _tabRitualTimer = null;
     document.removeEventListener('keydown', skipTabRitualKey);
     if (!overlay) return;
-    overlay.innerHTML = ''; overlay.style.pointerEvents = ''; overlay.onclick = null;
+    overlay.style.pointerEvents = ''; overlay.onclick = null;
+    if (immediate === true || !overlay.firstChild) { overlay.classList.remove('is-leaving'); overlay.innerHTML = ''; return; }
+    /* 結束或略過時先淡出 150ms，再清空特效層 */
+    overlay.classList.add('is-leaving');
+    _tabRitualTimer = setTimeout(function () { _tabRitualTimer = null; overlay.innerHTML = ''; overlay.classList.remove('is-leaving'); }, 160);
   }
   function skipTabRitualKey(e) { if (e.key === 'Escape') endTabRitual(); }
   function playTabRitual(tabKey, forceEpic) {
@@ -2379,7 +2435,7 @@
       if ((document.documentElement.dataset.fx || 'full') !== 'full') return;
       var overlay = document.getElementById('cinematic-fx');
       if (!overlay) return;
-      endTabRitual();
+      endTabRitual(true);
 
       var now = Date.now();
       var last = _tabLastPlayed[tabKey] || 0;
@@ -2522,15 +2578,41 @@
       }
 
       overlay.style.pointerEvents = 'auto';
-      overlay.onclick = endTabRitual;
+      overlay.onclick = function () { endTabRitual(); };
       document.addEventListener('keydown', skipTabRitualKey);
-      _tabRitualTimer = setTimeout(endTabRitual, 1050);
+      _tabRitualTimer = setTimeout(function () { endTabRitual(); }, 1050);
     } catch(e) {}
   }
+  /* 開團／額滿儀式：同一台裝置每場只播一次。localStorage 的 luoyun-ceremony 只存儀式代號（最多 60 筆），不存名單或個資 */
   var _ceremonyPlayed = {};
+  function ceremonyLog() {
+    try { var list = JSON.parse(localStorage.getItem('luoyun-ceremony') || '[]'); return Array.isArray(list) ? list : []; } catch (e) { return []; }
+  }
   function playCeremony(tabKey, onceKey) {
-    if (onceKey) { if (_ceremonyPlayed[onceKey]) return; _ceremonyPlayed[onceKey] = true; }
+    if (fxLevelNow() !== 'full' || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    if (onceKey) {
+      var seen = ceremonyLog();
+      if (_ceremonyPlayed[onceKey] || seen.indexOf(onceKey) >= 0) return;
+      _ceremonyPlayed[onceKey] = true;
+      try { localStorage.setItem('luoyun-ceremony', JSON.stringify(seen.concat(onceKey).slice(-60))); } catch (e) {}
+    }
     playTabRitual(tabKey, true);
+  }
+  /* 換頁過場：支援 View Transitions 時舊畫面先淡出；特效關閉、系統減少動態或頁面在背景時直接切換 */
+  var _pageTransitionPending = false;
+  function pageTransition(update) {
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    /* 上一段過場還在等畫面時（連點分頁）直接更新，不疊第二段 */
+    if (_pageTransitionPending || !document.startViewTransition || !window.ReactDOM || !ReactDOM.flushSync || fxLevelNow() === 'off' || reduce || document.hidden) { update(); return; }
+    try {
+      _pageTransitionPending = true;
+      /* 保底：瀏覽器遲遲不給畫面（背景、被遮住）時，300ms 後直接更新，網址與內容不會不一致 */
+      var fallback = setTimeout(function () { _pageTransitionPending = false; update(); }, 300);
+      var vt = document.startViewTransition(function () { clearTimeout(fallback); _pageTransitionPending = false; ReactDOM.flushSync(update); });
+      vt.updateCallbackDone.catch(function () {}).then(function () { _pageTransitionPending = false; });
+      /* 過場被下一次換頁略過時，ready 會以 AbortError 結束；內容已更新，不必顯示錯誤 */
+      vt.ready.catch(function () {});
+    } catch (e) { clearTimeout(fallback); _pageTransitionPending = false; update(); }
   }
 
   /* 入殿劍陣需要 three.js 與 GSAP；只在要播放時（或開啟登入視窗時預先）載入一次 */
@@ -2561,8 +2643,12 @@
     var b = useState(false), ready = b[0], setReady = b[1];
     var g = useState(readRoute), route = g[0], setRoute = g[1], tab = route.tab, openEventId = route.event;
     var routeRef = useRef(route), routeUrl = useRef(location.href), unsavedRef = useRef(false);
+    /* latestRoute 只由導覽更新：換頁過場的延後更新一律套用最新路由，連點時不會被舊的覆蓋 */
+    var latestRoute = useRef(route);
     routeRef.current = route;
     var i2 = useState(null), me = i2[0], setMe = i2[1];
+    /* 只記「上次是否登入」的旗標（不存帳號或憑證），讓載入中的頁首先保留分頁列高度 */
+    var signedHint = useState(function () { try { return localStorage.getItem('luoyun-signed-in') === '1'; } catch (e) { return false; } })[0];
     var j = useState([]), toasts = j[0], setToasts = j[1];
     var k = useState(null), modal = k[0], setModalState = k[1];
     var discardState = useState(null), discard = discardState[0], setDiscard = discardState[1];
@@ -2580,6 +2666,15 @@
     }), riteMounted = riteState[0], setRiteMounted = riteState[1];
     var riteMountedRef = useRef(riteMounted);
     riteMountedRef.current = riteMounted;
+    var riteLeavingState = useState(false), riteLeaving = riteLeavingState[0], setRiteLeaving = riteLeavingState[1];
+    var riteLeaveTimer = useRef(null);
+    /* 入宗禮收尾：先 150ms 淡出再卸下 iframe（只用 setter 與 ref，事件監聽的舊閉包也能安全呼叫） */
+    function closeRite() {
+      riteMountedRef.current = false;
+      setRiteLeaving(true);
+      clearTimeout(riteLeaveTimer.current);
+      riteLeaveTimer.current = setTimeout(function () { setRiteLeaving(false); setRiteMounted(false); }, 160);
+    }
     var startLandingRef = useRef(null);
     var setup = useState(false), needsSetup = setup[0], setNeedsSetup = setup[1];
     var working = useState(false), busy = working[0], setBusy = working[1];
@@ -2618,7 +2713,8 @@
       if (kind !== 'enter' && kind !== 'landing') return;
       if (!force && (fxLevelNow() !== 'full' || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches))) return;
       clearTimeout(fxTimer.current); setFx({ kind: kind, key: Date.now() });
-      fxTimer.current = setTimeout(function () { setFx(null); if (kind === 'landing') { setRiteMounted(false); riteMountedRef.current = false; } }, kind === 'landing' ? 6000 : (kind === 'enter' ? 1500 : 1150));
+      /* 劍陣結束時由 EnterRitual 自己淡出並回報；這裡的計時只是保險，避免函式庫晚到時被提早切掉 */
+      fxTimer.current = setTimeout(function () { setFx(null); if (kind === 'landing') closeRite(); }, kind === 'landing' ? 6000 : (kind === 'enter' ? 4000 : 1150));
     }
     function startLanding(force) {
       if (!riteMountedRef.current) return;
@@ -2648,6 +2744,7 @@
       riteReady.current = false;
       landingWaiting.current = true;
       riteMountedRef.current = true;
+      clearTimeout(riteLeaveTimer.current); setRiteLeaving(false);
       setRiteEpoch(function (k) { return k + 1; });
       setRiteMounted(true);
     }
@@ -2665,14 +2762,18 @@
     function requestDiscard(run) { setDiscard({ run: run }); }
     function navigate(nextTab, nextEvent, replace, list) {
       if (unsavedRef.current) { requestDiscard(function () { navigate(nextTab, nextEvent, replace, list); }); return false; }
-      var next = { tab: nextTab, event: nextEvent || null, list: list || routeRef.current.list }, url = new URL(location.href);
+      var prev = latestRoute.current;
+      var next = { tab: nextTab, event: nextEvent || null, list: list || prev.list }, url = new URL(location.href);
       if (next.tab === 'events') url.searchParams.delete('tab'); else url.searchParams.set('tab', next.tab);
       if (next.event) url.searchParams.set('event', next.event); else url.searchParams.delete('event');
       if (next.list === 'upcoming') url.searchParams.delete('list'); else url.searchParams.set('list', next.list);
       if (url.href !== location.href) history[replace ? 'replaceState' : 'pushState'](null, '', url.href);
-      routeUrl.current = url.href; routeRef.current = next; setRoute(next);
+      routeUrl.current = url.href; routeRef.current = next; latestRoute.current = next;
       unsavedRef.current = false; setModal(null);
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      /* 換分頁或進出活動才播換頁過場；切換佈告分類與程式內部導向直接更新 */
+      var turn = !replace && (prev.tab !== next.tab || (prev.event || null) !== next.event);
+      var apply = function () { setRoute(latestRoute.current); window.scrollTo({ top: 0, behavior: 'auto' }); };
+      if (turn) pageTransition(apply); else apply();
       return true;
     }
     function setTab(value) { return navigate(value, null); }
@@ -2684,10 +2785,10 @@
           history.pushState(null, '', routeUrl.current);
           requestDiscard(function () {
             history.replaceState(null, '', targetUrl); routeUrl.current = targetUrl;
-            routeRef.current = target; setRoute(target); setModal(null); window.scrollTo({ top: 0, behavior: 'auto' });
+            routeRef.current = target; latestRoute.current = target; setRoute(target); setModal(null); window.scrollTo({ top: 0, behavior: 'auto' });
           }); return;
         }
-        routeUrl.current = location.href; var next = readRoute(); routeRef.current = next; setRoute(next);
+        routeUrl.current = location.href; var next = readRoute(); routeRef.current = next; latestRoute.current = next; setRoute(next);
         unsavedRef.current = false; setModal(null); window.scrollTo({ top: 0, behavior: 'auto' });
       }
       window.addEventListener('popstate', onPop);
@@ -2770,7 +2871,7 @@
       function finishRite() {
         clearTimeout(fxTimer.current); clearTimeout(landingTimer.current);
         try { sessionStorage.setItem('luoyun-rite', '1'); localStorage.setItem('luoyun-rite-day', todayKey()); } catch (e) {}
-        setFx(null); setRiteMounted(false); riteMountedRef.current = false;
+        setFx(null); closeRite();
       }
       /* 焦點在主頁面時，Esc 也能直接略過入宗禮 */
       function onRiteKey(ev) { if (ev.key === 'Escape' && riteMountedRef.current) finishRite(); }
@@ -2848,6 +2949,10 @@
       finally { lock.current = false; setBusy(false); }
     }
     function needAdmin() { if (isAdmin) return true; setModal({ type: 'login' }); return false; }
+    useEffect(function () {
+      if (!ready) return;
+      try { if (me) localStorage.setItem('luoyun-signed-in', '1'); else localStorage.removeItem('luoyun-signed-in'); } catch (e) {}
+    }, [ready, !!me]);
     /* 開啟登入視窗時預先載入劍陣函式庫，登入成功後不用等下載 */
     useEffect(function () {
       if (modal && modal.type === 'login' && fxLevel === 'full') loadRitualLibs().catch(function () {});
@@ -2870,7 +2975,7 @@
     };
 
     var body;
-    if (!ready) { body = E(LoadingSkeleton);
+    if (!ready) { body = E(LoadingSkeleton, { event: !!openEventId });
     } else if (openEventId && !openEvent) {
       body = E('div', null, E(Empty, { icon: 'CalendarX2', title: '此活動不存在或尚未公開', hint: '可能是草稿、已撤除，或你目前沒有查看權限。' }),
         E(Btn, { onClick: function () { navigate('events', null, true); } }, '返回佈告欄'));
@@ -2904,7 +3009,7 @@
         });
       })) : null,
       E('div', { id: 'cinematic-fx', className: 'pointer-events-none fixed inset-0 z-[95] overflow-hidden', 'aria-hidden': 'true' }),
-      E(TopBar, Object.assign({ tab: tab, openEvent: openEvent }, ctx)),
+      E(TopBar, Object.assign({ tab: tab, openEvent: openEvent, navPending: !ready && signedHint }, ctx)),
       E('main', { className: 'site-main mx-auto w-full max-w-5xl px-4 pt-11 sm:px-6' },
         error && !modal ? E('p', { role: 'alert', className: 'mb-5 rounded-2xl inlay p-4 ' + CIN }, error) : null,
         E('div', { key: (openEvent ? 'event-' + openEvent.id : tab) + '-' + (me ? 'in' : 'out'), className: 'scroll-unfurl' }, body)),
@@ -2917,7 +3022,7 @@
             var run = discard.run; unsavedRef.current = false; setDiscard(null); run();
           } }, '放棄變更')]
       }, E('p', { className: 'text-sm ' + T2 }, '離開後，尚未儲存的內容會遺失。你可以返回繼續編輯。')) : null,
-       riteMounted ? E('iframe', { key: 'rite-frame-' + riteEpoch, ref:riteFrame, className:'console-rite-frame' + (fx && fx.kind === 'landing' ? ' is-active' : ''), src:'/rite.html?rite=1&embedded=1&hold=1', scrolling:'no', title:'青竹流雲拍・入陣禮' }) : null,
+       riteMounted ? E('iframe', { key: 'rite-frame-' + riteEpoch, ref:riteFrame, className:'console-rite-frame' + ((fx && fx.kind === 'landing') || riteLeaving ? ' is-active' : '') + (riteLeaving ? ' is-leaving' : ''), src:'/rite.html?rite=1&embedded=1&hold=1', scrolling:'no', title:'青竹流雲拍・入陣禮' }) : null,
        fx && fx.kind === 'landing-wait' ? D('rite-prep', S(null, '雲門凝聚中')) : null,
        fx && fx.kind !== 'landing' && fx.kind !== 'landing-wait' ? E(SectEffect, { key: fx.key, kind: fx.kind, onSkip: function () { clearTimeout(fxTimer.current); setFx(null); } }) : null));
   }
@@ -3123,7 +3228,7 @@
             title: '免開團・自選日期開啟門禁 QR 通行證',
             'aria-label': '開啟門禁玉令產生器',
             onClick: function () { p.setModal({ type: 'gateQr', date: todayKey() }); }
-          }, E(Icon, { name: 'QrCode', size: 13, className: 'text-[var(--gold)] shrink-0' }), S('hidden sm:inline', '門禁玉令'), S('sm:hidden', '門禁')),
+          }, E(Icon, { name: 'QrCode', size: 14, className: 'text-[var(--gold)] shrink-0' }), S('hidden sm:inline', '門禁玉令'), S('sm:hidden', '門禁')),
           D('header-tools', {
             onBlur: function (e) { if (!e.currentTarget.contains(e.relatedTarget)) setToolsOpen(false); },
             onKeyDown: function (e) { if (e.key === 'Escape') { setToolsOpen(false); e.currentTarget.querySelector('button').focus(); } }
@@ -3131,7 +3236,7 @@
           E('button', { type: 'button', className: 'header-tools-toggle theme-toggle',
             'aria-label': '更多工具', 'aria-expanded': toolsOpen, 'aria-controls': 'header-secondary',
             onClick: function () { setToolsOpen(!toolsOpen); }
-          }, E(Icon, { name: 'Ellipsis', size: 18 })),
+          }, E(Icon, { name: 'Ellipsis', size: 20 })),
           D('header-secondary' + (toolsOpen ? ' is-open' : ''), { id: 'header-secondary' },
           E('button', {
             type: 'button',
@@ -3139,20 +3244,21 @@
             title: '重溫入陣禮動畫',
             'aria-label': '重溫入陣禮動畫',
             onClick: function () {
+              setToolsOpen(false);
               if (p.replayRite) p.replayRite();
               else p.setRiteMounted(true);
             }
-          }, E(Icon, { name: 'Sparkles', size: 13, className: 'text-[var(--gold)] shrink-0' }), '重溫動畫'),
+          }, E(Icon, { name: 'Sparkles', size: 14, className: 'text-[var(--gold)] shrink-0' }), '重溫動畫'),
           E('button', {
             type: 'button', className: 'theme-toggle', onClick: p.toggleTheme,
             title: p.theme === 'dark' ? '切換至淺色模式' : '切換至深色模式',
             'aria-label': p.theme === 'dark' ? '切換至淺色模式' : '切換至深色模式'
-          }, E(Icon, { name: p.theme === 'dark' ? 'Sun' : 'Moon', size: 15 }),
+          }, E(Icon, { name: p.theme === 'dark' ? 'Sun' : 'Moon', size: 16 }),
             S('', p.theme === 'dark' ? '淺色' : '深色')),
           E('button', { type: 'button', className: 'btn theme-toggle', onClick: function () { setToolsOpen(false); if (window.luoyunPwa) window.luoyunPwa.install(); } },
-            E(Icon, { name: 'Smartphone', size: 15 }), '安裝 App'),
+            E(Icon, { name: 'Smartphone', size: 16 }), '安裝 App'),
           E('button', { type: 'button', className: 'btn theme-toggle', onClick: function () { setToolsOpen(false); if (window.luoyunPwa) window.luoyunPwa.check(); } },
-            E(Icon, { name: 'RefreshCw', size: 15 }), '檢查更新'),
+            E(Icon, { name: 'RefreshCw', size: 16 }), '檢查更新'),
           D('fx-setting', { role: 'group', 'aria-label': '靈氣特效' },
             S('fx-setting-label', '靈氣特效'),
             D('fx-setting-options',
@@ -3172,7 +3278,7 @@
                   border: '1px solid rgba(155,195,174,.18)'
                 }
               },
-                E(Icon, { name: 'ShieldCheck', size: 13 }),
+                E(Icon, { name: 'ShieldCheck', size: 14 }),
                 S('font-semibold ' + T1, p.me.name),
                 function () {
                   var rk = rankOf(p.me);
@@ -3183,11 +3289,12 @@
               E(Btn, { variant: 'ghost', size: 'sm', icon: 'LogOut', onClick: p.logout }, '離殿'))
             : E(Btn, { variant: 'primary', size: 'sm', icon: 'Shield', onClick: function () { p.setModal({ type: 'login' }); } }, '入殿'))),
       /* 分頁切換是日常操作：不再播放全螢幕特效；手機版由 CSS 變成固定底部分頁列 */
-      p.isAdmin ? E('nav', { className: 'site-nav scroll-x mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3 sm:px-6', 'aria-label': '管理分頁' },
+      /* navPending：上次在這台裝置是登入狀態，資料載入前先佔住分頁列的位置，避免載入後整頁往下跳 */
+      p.isAdmin || p.navPending ? E('nav', { className: 'site-nav scroll-x mx-auto flex max-w-5xl gap-1 overflow-x-auto px-4 pb-3 sm:px-6' + (p.isAdmin ? '' : ' is-pending'), 'aria-label': '管理分頁', 'aria-hidden': p.isAdmin ? undefined : 'true' },
         tabs.map(function (t) {
           var active = p.tab === t.k && !p.openEvent;
           return E('button', {
-            key: t.k, type: 'button', 'aria-current': active ? 'page' : undefined,
+            key: t.k, type: 'button', 'aria-current': active ? 'page' : undefined, disabled: !p.isAdmin, tabIndex: p.isAdmin ? undefined : -1,
             onClick: function () {
               p.navigate(t.k, null);
             },
@@ -3270,7 +3377,7 @@
       }),
       D('member-filters',
         D('relative',
-          D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name: 'Search', size: 15 })),
+          D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name: 'Search', size: 16 })),
           E('input', {
             value: q, onChange: function (ev) { setQ(ev.target.value); resetMemberPage(); },
             'aria-label': '搜尋弟子', placeholder: '搜尋道號、引薦人／備註…', className: INPUT + ' pl-11'
@@ -3440,7 +3547,7 @@
             className: 'btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ' +
               (isCur ? 'bg-[rgba(155,195,174,.2)] text-[var(--jade-100)] border border-[rgba(155,195,174,.3)] font-bold'
                      : 'inlay text-[var(--mist-3)] hover:text-[var(--mist-1)]')
-          }, E(Icon, { name: 'Calendar', size: 12 }), ev.title + ' (' + ev.dateText + ')');
+          }, E(Icon, { name: 'Calendar', size: 14 }), ev.title + ' (' + ev.dateText + ')');
         })
       ) : null,
 
@@ -3499,7 +3606,7 @@
         valid ? (p.isAdmin
           ? E('button', { type: 'button', className: 'calendar-number', onClick: function (date) { return function (ev) { ev.stopPropagation(); createAt(date); }; }(iso), 'aria-label': iso + ' 建立活動' }, String(day))
           : E('span', { className: 'calendar-number', 'aria-label': evs.length ? iso : undefined, 'aria-hidden': !evs.length ? true : undefined }, String(day))) : null,
-        valid && p.isAdmin ? E('button', { type: 'button', className: 'calendar-add', onClick: function (date) { return function (ev) { ev.stopPropagation(); createAt(date); }; }(iso), title: '在此日開團', 'aria-label': iso + ' 開團' }, E(Icon, { name: 'Plus', size: 13 })) : null,
+        valid && p.isAdmin ? E('button', { type: 'button', className: 'calendar-add', onClick: function (date) { return function (ev) { ev.stopPropagation(); createAt(date); }; }(iso), title: '在此日開團', 'aria-label': iso + ' 開團' }, E(Icon, { name: 'Plus', size: 14 })) : null,
         info && info.note ? E('p', { className: 'calendar-note', title: info.note }, info.note) : null,
         evs.length ? D('calendar-day-events', evs.slice(0, 2).map(function (ev) { return E('button', { type: 'button', key: ev.id, className: 'calendar-event', onClick: function (e) { e.stopPropagation(); p.setOpenEventId(ev.id); }, title: ev.title, 'aria-label': iso + ' ' + ev.title }, E('i', { className: 'calendar-event-dot' }), E('span', { className: 'calendar-event-title truncate' }, ev.title)); })) : null,
         evs.length > 2 ? E('span', { className: 'mt-1 block text-center text-[10px] ' + T3 }, '+' + (evs.length - 2)) : null));
@@ -3513,7 +3620,7 @@
       D('core surface overflow-hidden',
         D('flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5',
           D('flex min-w-0 items-center gap-3',
-            D('flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] inlay text-[var(--gold)]', E(Icon, { name: 'CalendarDays', size: 18 })),
+            D('flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] inlay text-[var(--gold)]', E(Icon, { name: 'CalendarDays', size: 20 })),
             D('min-w-0', E('h3', { className: 'disp brush type-section font-bold ' + T1 }, '試煉行事曆'), E('p', { className: 'mt-1 type-meta ' + T3 }, p.isAdmin ? '開團與行政院辦公日曆同覽・展開後可點日期檢視或開團' : '開團與行政院辦公日曆同覽・點擊日期可檢視當日集結'))),
           D('calendar-controls',
             D('calendar-month',
@@ -3536,14 +3643,14 @@
               D('flex items-center gap-2',
                 E('p', { className: 'disp text-[13px] font-semibold ' + T1 }, selectedDate ? (Number(selectedDate.slice(5, 7)) + '月' + Number(selectedDate.slice(8, 10)) + '日 試煉與節日') : (month + '月重點')),
                 selectedDate ? E('button', { type: 'button', onClick: function () { setSelectedDate(''); }, className: 'btn rounded-full border border-[var(--hair)] px-2.5 py-0.5 text-[11px] ' + JADE }, '顯示全月') : null,
-                selectedDate ? E('button', { type: 'button', onClick: function () { p.setModal({ type: 'gateQr', date: selectedDate }); }, className: 'btn inline-flex items-center gap-1 rounded-full border border-[rgba(201,169,97,.35)] bg-[rgba(201,169,97,.08)] px-2.5 py-0.5 text-[11px] ' + GOLD }, E(Icon, { name: 'QrCode', size: 11 }), '此日門禁碼') : null,
+                selectedDate ? E('button', { type: 'button', onClick: function () { p.setModal({ type: 'gateQr', date: selectedDate }); }, className: 'btn inline-flex items-center gap-1 rounded-full border border-[rgba(201,169,97,.35)] bg-[rgba(201,169,97,.08)] px-2.5 py-0.5 text-[11px] ' + GOLD }, E(Icon, { name: 'QrCode', size: 14 }), '此日門禁碼') : null,
                 selectedDate && p.isAdmin ? E('button', { type: 'button', onClick: function () { createAt(selectedDate); }, className: 'btn rounded-full border border-[rgba(201,169,97,.35)] px-2.5 py-0.5 text-[11px] ' + GOLD }, '+ 在此日開壇') : null),
               E('a', { href: 'https://data.gov.tw/dataset/14718', target: '_blank', rel: 'noopener noreferrer', className: 'type-caption underline underline-offset-4 ' + T3 }, '行政院資料來源')),
             visibleFocus.length ? D('grid gap-2 sm:grid-cols-2', visibleFocus.map(function (item, index) {
               return E(item.event ? 'button' : 'div', { key: item.date + '-' + index, type: item.event ? 'button' : undefined, onClick: item.event ? function () { p.setOpenEventId(item.event.id); } : undefined, className: 'flex min-w-0 items-center gap-3 rounded-xl inlay px-3 py-2.5 text-left' },
                 E('span', { className: 'disp num shrink-0 type-caption ' + (item.event ? JADE : GOLD) }, Number(item.date.slice(5, 7)) + '/' + Number(item.date.slice(8, 10))),
                 E('span', { className: 'truncate type-caption ' + T2 }, item.label),
-                item.event ? E(Icon, { name: 'ChevronRight', size: 13, className: 'ml-auto shrink-0 ' + T3 }) : null);
+                item.event ? E(Icon, { name: 'ChevronRight', size: 14, className: 'ml-auto shrink-0 ' + T3 }) : null);
             })) : E('p', { className: 'type-caption ' + T3 }, selectedDate ? '此日尚無節日註記或開團集結。' : '本月尚無節日註記或開團。點月曆日期即可準備下一場。'))) : null));
   }
 
@@ -3618,7 +3725,7 @@
 
   function metaLine(icon, text) {
     return D((icon === 'MapPin' ? 'meta-venue ' : '') + 'inline-flex min-w-0 max-w-full items-center gap-1.5 type-meta text-[var(--mist-2)]',
-      E(Icon, { name: icon, size: 13, className: 'text-[var(--mist-3)]' }), S('truncate', text));
+      E(Icon, { name: icon, size: 14, className: 'text-[var(--mist-3)]' }), S('truncate', text));
   }
 
   function EventCard(props) {
@@ -3642,7 +3749,7 @@
           D('event-card-title-group flex flex-wrap items-center gap-2',
             E('h3', { className: 'event-title disp brush truncate text-[20px] font-bold leading-tight ' + T1 }, ev.title),
             E('span', { className: 'tier ' + status.tone }, status.label),
-            gateQrOf(ev, p.venues) ? E('span', { className: 'tier inline-flex items-center gap-1 text-[var(--gold)] border-[rgba(201,169,97,.3)] bg-[rgba(201,169,97,.08)]' }, E(Icon, { name: 'QrCode', size: 11 }), '門禁碼') : null),
+            gateQrOf(ev, p.venues) ? E('span', { className: 'tier inline-flex items-center gap-1 text-[var(--gold)] border-[rgba(201,169,97,.3)] bg-[rgba(201,169,97,.08)]' }, E(Icon, { name: 'QrCode', size: 14 }), '門禁碼') : null),
           D('event-card-meta mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5',
             metaLine('Clock', ev.startTime + '–' + ev.endTime),
             metaLine('MapPin', ev.place),
@@ -3650,13 +3757,13 @@
             metaLine('Users', ev.courts + ' 面場'))),
         D('hidden shrink-0 items-center gap-2.5 sm:flex',
           E(Icon, {
-            name: 'ChevronRight', size: 18,
+            name: 'ChevronRight', size: 20,
             className: T3 + ' transition-transform duration-300 ease-out group-hover:translate-x-1 group-hover:text-[var(--jade-300)]'
           }))),
       D('event-stats mt-4 grid grid-cols-4 gap-2',
         [['Check', '入陣', going, JADE], ['CircleHelp', '觀望', maybe, GOLD], ['Hourglass', '候補', wait, 'text-[var(--amethyst)]'], ['Gauge', '尚餘', Math.max(0, cap - going), T1]].map(function (x) {
           return D('event-stat', { key: x[1] },
-            D('flex items-center gap-1.5 ' + T3, E(Icon, { name: x[0], size: 12 }), S('type-caption', x[1])),
+            D('flex items-center gap-1.5 ' + T3, E(Icon, { name: x[0], size: 14 }), S('type-caption', x[1])),
             S('disp num mt-1.5 block text-[20px] font-semibold ' + x[3], String(x[2])));
         })),
       /* 人數只在進度列表達一次：「29 / 35・83%」 */
@@ -3775,7 +3882,7 @@
     function pinSection(e, key) { var bar = e && e.currentTarget && e.currentTarget.parentNode; if (bar && bar.dataset) bar.dataset.pin = key + ':' + (Date.now() + 1200); }
     function menuItem(icon, label, run, danger) {
       return E('button', { type: 'button', role: 'menuitem', className: 'row-menu-item' + (danger ? ' is-danger' : ''), onClick: function (e) { closeMenu(e); run(); } },
-        E(Icon, { name: icon, size: 15 }), label);
+        E(Icon, { name: icon, size: 16 }), label);
     }
 
     return D('',
@@ -3789,7 +3896,7 @@
           }, '門禁碼'),
           !p.isAdmin && ev.publication !== 'draft' ? E(Btn, { variant: 'ghost', size: 'sm', icon: 'Link', onClick: copyEventLink }, '複製連結') : null,
           p.isAdmin ? E('details', { className: 'row-menu' },
-            E('summary', { 'aria-label': '更多活動操作', title: '更多活動操作' }, E(Icon, { name: 'Ellipsis', size: 18 })),
+            E('summary', { 'aria-label': '更多活動操作', title: '更多活動操作' }, E(Icon, { name: 'Ellipsis', size: 20 })),
             D('row-menu-pop', { role: 'menu', 'aria-label': '活動操作' },
               ev.publication !== 'draft' ? menuItem('Link', '複製連結', copyEventLink) : null,
               menuItem('CopyPlus', '複製開團', function () { var copy = Object.assign({}, ev, { id: undefined, date: '', dateText: '', roster: [] }); p.setModal({ type: 'event', row: copy, duplicate: true }); }),
@@ -3805,6 +3912,8 @@
 
       /* 黏性段落列：捲動時標示目前段落（scroll-spy 見 syncSectionSpy） */
       D('event-section-links', { role:'navigation', 'aria-label':'活動段落捷徑' },
+        /* 主標題捲到段落列後方時才顯示（data-titled 由 syncSectionSpy 設定）；完整標題仍在下方 h2，這裡對讀屏隱藏 */
+        S('event-section-title', { 'aria-hidden':'true', title: ev.title }, ev.title),
         E(Btn, { variant:'ghost', size:'sm', icon:'Users', spy:'roster', onClick:function (e) { pinSection(e, 'roster'); scrollListBelowHeader(rosterListTop); } }, '名單'),
         E(Btn, { variant:'ghost', size:'sm', icon:'MapPin', spy:'location', onClick:function (e) { pinSection(e, 'location'); scrollListBelowHeader(locationTop); } }, '地點'),
         E(Btn, { variant:'ghost', size:'sm', icon:'ScrollText', spy:'rules', onClick:function (e) { pinSection(e, 'rules'); scrollListBelowHeader(rulesTop); } }, '門規')),
@@ -3821,7 +3930,7 @@
                   metaLine('Clock', ev.startTime + '–' + ev.endTime),
                   metaLine('MapPin', ev.place),
                   metaLine('DollarSign', '$' + ev.fee + ' / 人'),
-                  D('inline-flex items-center gap-1.5 type-meta ' + recruitment.tone, E(Icon, { name: 'Radio', size: 13 }), recruitment.label))))),
+                  D('inline-flex items-center gap-1.5 type-meta ' + recruitment.tone, E(Icon, { name: 'Radio', size: 14 }), recruitment.label))))),
 
           (ev.signupDeadline || ev.cancellationDeadline) ? D('event-deadlines',
             ev.signupDeadline ? D('', S('', '報名截止'), E('time', { dateTime: ev.signupDeadline }, ev.signupDeadline.replace('T', ' ')), S('', '（台灣時間）')) : null,
@@ -3864,7 +3973,7 @@
               }, '生成傳訊符')) : E('p', { className:'event-roster-hint type-meta ' + T3 }, '觀禮模式・入殿後可維護名單。'),
 
             roster.length ? D('roster-search',
-              D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name:'Search', size:15 })),
+              D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name:'Search', size:16 })),
               E('input', { ref:rosterSearchInput, type:'search', value:rosterQuery, 'aria-label':'搜尋活動名單暱稱', placeholder:'搜尋名單暱稱…', autoComplete:'off', enterKeyHint:'search', className:INPUT,
                 onChange:function (e) { setRosterQuery(e.target.value); setRosterPage(1); } }),
               rosterQuery ? D('roster-search-clear', E(Btn, { variant:'ghost', size:'icon', icon:'X', ariaLabel:'清除名單搜尋', onClick:function () { setRosterQuery(''); setRosterPage(1); if (rosterSearchInput.current) rosterSearchInput.current.focus({ preventScroll:true }); } })) : null) : null,
@@ -3913,12 +4022,12 @@
             ev.signupDeadline ? E(InfoRow, { icon: 'Clock', label: '報名截止（台灣時間）', value: ev.signupDeadline.replace('T', ' ') }) : null,
             ev.cancellationDeadline ? E(InfoRow, { icon: 'Clock', label: '免費取消期限（台灣時間）', value: ev.cancellationDeadline.replace('T', ' ') }) : null,
             D('mt-3 flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--hair)]',
-              venueRow && venueRow.mapUrl ? E('a', { href: venueRow.mapUrl, target: '_blank', rel: 'noopener', className: BTN + ' ' + BTN_SIZE.sm + ' ' + BTN_VAR.outline }, E(Icon, { name: 'MapPin', size: 12 }), '開啟導航') : null,
+              venueRow && venueRow.mapUrl ? E('a', { href: venueRow.mapUrl, target: '_blank', rel: 'noopener', className: BTN + ' ' + BTN_SIZE.sm + ' ' + BTN_VAR.outline }, E(Icon, { name: 'MapPin', size: 14 }), '開啟導航') : null,
               E('a', {
                 href: makeGoogleCalendarUrl(ev), target: '_blank', rel: 'noopener',
                 className: BTN + ' ' + BTN_SIZE.sm + ' ' + BTN_VAR.soft,
                 title: '將這場集結加入 Google 日曆'
-              }, E(Icon, { name: 'CalendarPlus', size: 12 }), 'Google 日曆'),
+              }, E(Icon, { name: 'CalendarPlus', size: 14 }), 'Google 日曆'),
               E(Btn, {
                 variant: 'ghost', size: 'sm', icon: 'Download',
                 title: '下載 iCalendar (.ics) 檔案，適用 Apple 日曆、Outlook 等',
@@ -3949,7 +4058,7 @@
       style: Object.assign({}, meta.seg, {
         color: 'var(--tone)', background: 'linear-gradient(180deg,var(--tone-hi),var(--tone-lo))'
       })
-    }, E(Icon, { name:meta.icon, size:13 }), meta.short);
+    }, E(Icon, { name:meta.icon, size:14 }), meta.short);
   }
 
   /* 選中底色是同一塊指示塊，依 --idx 滑到對應格；顏色由容器上的狀態 token 帶入 */
@@ -5852,7 +5961,7 @@
         (p.isAdmin && predicted) ? D('sm:col-span-2 mt-1 rounded-2xl border border-[rgba(201,169,97,.26)] bg-[rgba(201,169,97,.05)] p-3.5 grid gap-2.5',
           D('flex flex-wrap items-center justify-between gap-2',
             D('flex items-center gap-2',
-              E(Icon, { name: 'Sparkles', size: 15, className: 'text-[var(--gold)]' }),
+              E(Icon, { name: 'Sparkles', size: 16, className: 'text-[var(--gold)]' }),
               E('span', { className: 'text-xs font-semibold ' + T1 }, '線性同餘公式推算（基準 ' + predicted.ymd + '）')),
             D('flex items-center gap-1',
               [['', '半月連續 (01/15)']].concat(p.isAdmin ? [['daily', '每日連續 (YYYYMMDD)']] : []).concat([['01', '上半月 (01)'], ['15', '下半月 (15)']]).map(function (opt) {
@@ -6084,7 +6193,7 @@
     return D('mt-6',
       D('flex flex-wrap items-center justify-between gap-2 pb-4',
         D('relative min-w-[220px] flex-1',
-          D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name: 'Search', size: 15 })),
+          D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name: 'Search', size: 16 })),
           E('input', {
             value: props.q, onChange: function (ev) { props.setQ(ev.target.value); },
             placeholder: '搜尋身分、動作、對象、細節…', 'aria-label': '搜尋宗門日誌', className: INPUT + ' pl-11'
@@ -6647,7 +6756,7 @@
         ) : null,
         /* 即時摘要：面數、上限、費用與時間一眼確認 */
         D('event-form-summary', { 'aria-live': 'polite' },
-          E(Icon, { name: 'Users', size: 15 }),
+          E(Icon, { name: 'Users', size: 16 }),
           S('num', (Number(f.courts) || 0) + ' 面 × ' + PER_COURT + ' 人＝' + capacityOf(f.courts) + ' 人'),
           S('num', '・$' + (f.fee === '' ? '—' : f.fee) + '／人'),
           S('num', f.date ? '・' + (f.dateText || f.date) + ' ' + f.startTime + '–' + f.endTime : '・尚未選擇日期')),
@@ -6823,7 +6932,7 @@
       D('flex flex-col gap-4',
         D('flex flex-wrap items-center gap-2.5',
           D('relative min-w-[180px] flex-1',
-            D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name: 'Search', size: 15 })),
+            D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name: 'Search', size: 16 })),
             E('input', {
               value: q, onChange: function (ev2) { setQ(ev2.target.value); },
               placeholder: '搜尋道號、引薦人…', className: INPUT + ' pl-11'
@@ -6862,7 +6971,7 @@
                 style: on
                   ? { background: 'linear-gradient(180deg,#A8CFBA,#6E9E88)', color: '#08120E', border: '1px solid rgba(155,195,174,.5)' }
                   : { border: '1px solid var(--hair-2)' }
-              }, on ? E(Icon, { name: 'Check', size: 12, stroke: 1.5 }) : null),
+              }, on ? E(Icon, { name: 'Check', size: 14, stroke: 1.5 }) : null),
               S('disp min-w-0 flex-1 truncate text-[14.5px] font-semibold ' + T1, m.nickname),
               E(GenderTag, { g: m.gender }),
               E(LevelBadge, { level: m.level }));
@@ -6908,7 +7017,7 @@
             style: f.addToDb
               ? { background: 'linear-gradient(180deg,#A8CFBA,#6E9E88)', color: '#08120E' }
               : { border: '1px solid var(--hair-2)' }
-          }, f.addToDb ? E(Icon, { name: 'Check', size: 12, stroke: 1.5 }) : null),
+          }, f.addToDb ? E(Icon, { name: 'Check', size: 14, stroke: 1.5 }) : null),
           D('', E('p', { className: 'text-[13px] font-medium ' + T1 }, '同時收錄進弟子名冊'),
             E('p', { className: 'mt-1 text-[11.5px] ' + T3 }, '之後開壇可以直接點將')))));
   }
@@ -7007,7 +7116,7 @@
             style: f.superAdmin
               ? { background: 'linear-gradient(180deg,#E0CB94,#C9A961)', color: '#12100A' }
               : { border: '1px solid var(--hair-2)' }
-          }, f.superAdmin ? E(Icon, { name: 'Check', size: 12, stroke: 1.5 }) : null),
+          }, f.superAdmin ? E(Icon, { name: 'Check', size: 14, stroke: 1.5 }) : null),
           D('', E('p', { className: 'text-[13px] font-medium ' + T1 }, '授予掌門之權'),
             E('p', { className: 'mt-1 text-[11.5px] ' + T3 }, '可冊封、更新、革除長老與變更他人口令')))));
   }
@@ -7043,7 +7152,7 @@
       D('flex flex-col gap-4',
         D('rounded-[18px] inlay p-4',
           D('flex items-center justify-between gap-2 mb-2',
-            S('inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider ' + GOLD, E(Icon, { name:'Sparkles', size:13 }), '宗門玉牌即時預覽'),
+            S('inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider ' + GOLD, E(Icon, { name:'Sparkles', size:14 }), '宗門玉牌即時預覽'),
             D('flex items-center gap-2',
               E(Btn, {
                 variant: 'ghost', size: 'sm', icon: 'IdCard',
@@ -7156,7 +7265,11 @@
   function syncSectionSpy() {
     var bar = document.querySelector('.event-section-links');
     if (!bar) return;
-    var links = bar.querySelectorAll('[data-spy]'), line = bar.getBoundingClientRect().bottom + 24, active = null, activeTop = -Infinity;
+    var barBottom = bar.getBoundingClientRect().bottom;
+    var heading = document.querySelector('.event-summary h2');
+    var titled = !!heading && heading.getBoundingClientRect().bottom < barBottom;
+    if (titled !== bar.hasAttribute('data-titled')) bar.toggleAttribute('data-titled', titled);
+    var links = bar.querySelectorAll('[data-spy]'), line = barBottom + 24, active = null, activeTop = -Infinity;
     for (var i = 0; i < links.length; i++) {
       var section = document.querySelector('[data-spy-section="' + links[i].getAttribute('data-spy') + '"]');
       if (!section) continue;
