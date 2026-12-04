@@ -131,7 +131,8 @@ test('狀態徽記與表單選項使用相同圖示，選擇仍對應原有狀�
 
 test('公開頁首省去單一分頁列，登入後仍可切換全部管理分頁',()=>{
   const E=(tag,props,...children)=>({tag,props,children});
-  const ctx=vm.createContext({E,D:(className,...children)=>E('div',{className},...children),S:()=>null,
+  const ctx=vm.createContext({E,D:(className,...children)=>E('div',{className},...children),
+    S:(className,...children)=>className==='site-brand-sect'||className==='site-brand-team'?E('span',{className},...children):null,
     useState:v=>[v,()=>{}],FallingCloudMark:'Mark',Icon:'Icon',Btn:'Btn',SECT:'落雲宗',T1:'',T3:'',
     rankOf:()=>({tone:'master',glyph:'掌',name:'掌門'}),OFFICE_CLASS:{master:'master'}});
   vm.runInContext(html.slice(html.indexOf('  function TopBar('),html.indexOf('  function ReadOnlyHint(')),ctx);
@@ -140,7 +141,11 @@ test('公開頁首省去單一分頁列，登入後仍可切換全部管理分�
     const nodes=flatten(ctx.TopBar({isAdmin,me:{name:'測試'},tab:'events',navigate:tab=>next=tab}));
     const nav=nodes.filter(n=>n.tag==='button'&&n.props.key);
     assert.deepEqual(nav.map(n=>n.props.key),isAdmin?['events','members','venues','admin']:[]);
-    assert.ok(nodes.some(n=>n.props?.['aria-label']==='落雲宗，前往試煉佈告'));
+    assert.ok(nodes.some(n=>n.props?.['aria-label']==='落雲宗羽球團，前往試煉佈告'));
+    const brandName=nodes.find(n=>n.tag==='p'&&/site-brand-name/.test(n.props?.className));
+    assert.equal(flatten(brandName).filter(n=>n.tag==='span').map(n=>n.children.join('')).join(''),'落雲宗羽球團');
+    const subtitle=nodes.find(n=>n.tag==='p'&&/site-brand-subtitle/.test(n.props?.className));
+    assert.ok(subtitle.children.includes('LUOYUN BADMINTON'));
     assert.ok(nodes.some(n=>n.props?.['aria-label']==='開啟門禁玉令產生器'));
     if(isAdmin){nav[2].props.onClick();assert.equal(next,'venues');}
     else assert.ok(nodes.some(n=>n.tag==='Btn'&&n.children.includes('入殿')));

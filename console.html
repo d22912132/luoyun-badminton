@@ -550,6 +550,10 @@
     .header-qr { width: 44px; height: 44px; padding: 0; justify-content: center; }
     .header-qr span { display: none; }
   }
+  /* 375px 以下一行放不下「落雲宗羽球團」與右側按鈕，改成上下兩行，字級相同 */
+  @media(max-width:389px){
+    .site-brand-name { display: flex; flex-direction: column; gap: 3px; font-size: 16px; line-height: 1.1; letter-spacing: .06em; }
+  }
   @media(max-width:639px){
     .member-card{display:grid;grid-template-columns:16px 32px minmax(0,1fr);gap:6px 8px;padding:10px 12px}
     .member-card>span:first-child{width:auto}
@@ -3204,7 +3208,7 @@
         E('button', {
           type: 'button',
           title: '前往試煉佈告',
-          'aria-label': '落雲宗，前往試煉佈告',
+          'aria-label': SECT + '羽球團，前往試煉佈告',
           onClick: function () {
             p.navigate('events', null);
             window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -3217,9 +3221,10 @@
             },
             E(FallingCloudMark, { size: 48 })),
           D('leading-none',
-            E('p', { className: 'site-brand-name disp brush text-[19px] font-bold tracking-[.08em] ' + T1 }, SECT),
+            E('p', { className: 'site-brand-name disp brush text-[19px] font-bold tracking-[.08em] ' + T1 },
+              S('site-brand-sect', SECT), S('site-brand-team', '羽球團')),
             E('p', { className: 'site-brand-subtitle mt-1.5 whitespace-nowrap text-[8.5px] font-semibold tracking-[.16em] ' + T3 },
-              'FALLING CLOUD SECT',
+              'LUOYUN BADMINTON',
               S('hidden tracking-normal sm:inline', ' · ' + p.syncLabel)))),
         D('site-header-actions flex items-center gap-1.5 sm:gap-2',
           E('button', {
