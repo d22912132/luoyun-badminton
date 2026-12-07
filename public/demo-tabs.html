@@ -345,6 +345,9 @@
   var speed = 1.0;
   var theme = 'dark';
   var fxEnabled = true;
+  var overlay = document.getElementById('cinematic-fx');
+  var overlayTimer = null;
+  var shakeTimer = null;
 
   function getSwordSvg() {
     return `
@@ -373,12 +376,19 @@
     `;
   }
 
-  function playCinematicRitual(tabKey) {
-    if (!fxEnabled) return;
-    var overlay = document.getElementById('cinematic-fx');
-    if (!overlay) return;
+  function stopCinematicRitual() {
+    clearTimeout(overlayTimer);
+    clearTimeout(shakeTimer);
+    overlayTimer = null;
+    shakeTimer = null;
     overlay.innerHTML = '';
     document.body.classList.remove('screen-shake');
+  }
+
+  function playCinematicRitual(tabKey) {
+    if (!fxEnabled) return;
+    var wasShaking = document.body.classList.contains('screen-shake');
+    stopCinematicRitual();
 
     if (tabKey === 'events') {
       // 1. 試煉佈告：青竹飛劍凌空破空 + 虛空裂隙
@@ -437,8 +447,13 @@
       `;
     } else if (tabKey === 'admin') {
       // 4. 掌門殿：天降巨型玄金大印砸落 + 震屏衝擊波
+      // 連續重播時，讓瀏覽器先套用移除 class 的狀態，再重新播放震屏。
+      if (wasShaking) void document.body.offsetWidth;
       document.body.classList.add('screen-shake');
-      setTimeout(function(){ document.body.classList.remove('screen-shake'); }, 380 * speed);
+      shakeTimer = setTimeout(function() {
+        shakeTimer = null;
+        document.body.classList.remove('screen-shake');
+      }, 380 * speed);
       overlay.innerHTML = `
         <div class="fixed inset-0 bg-gradient-to-b from-[rgba(158,143,192,.35)] via-[rgba(201,169,97,.15)] to-transparent pointer-events-none animate-pulse"></div>
         <div class="fx-seal-drop pointer-events-none">
@@ -457,8 +472,9 @@
       `;
     }
 
-    setTimeout(function() {
-      if (overlay.innerHTML) overlay.innerHTML = '';
+    overlayTimer = setTimeout(function() {
+      overlayTimer = null;
+      overlay.innerHTML = '';
     }, 1100 * speed);
   }
 
@@ -745,7 +761,7 @@
       this.classList.remove('border-[rgba(155,195,174,.4)]', 'bg-[rgba(155,195,174,.15)]', 'text-[var(--jade-100)]');
       this.classList.add('border-[var(--hair-2)]', 'bg-[rgba(228,235,232,.06)]', 'text-[var(--mist-3)]');
       label.innerText = '飛劍法術：已關閉';
-      document.getElementById('cinematic-fx').innerHTML = '';
+      stopCinematicRitual();
     }
   });
 
