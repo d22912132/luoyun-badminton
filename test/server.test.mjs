@@ -89,7 +89,7 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal(swordQr.headers.get('content-type'), 'text/javascript; charset=utf-8');
     assert.ok((await swordQr.text()).includes('root.SwordQR'), '飛劍劍陣模組要能載入');
   });
-  await t.test('管理頁依序載入已校驗的本站 React 與 Lucide', async () => {
+  await t.test('管理頁依序載入本站 React 與 Lucide，並延遲載入本站動畫與 QR 依賴', async () => {
     const packages = [
       ['/vendor/react-18.3.1.production.min.js', 'd949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd'],
       ['/vendor/react-dom-18.3.1.production.min.js', '35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d'],
@@ -101,7 +101,20 @@ test('shared club: authentication, permissions, persistence, validation and conf
     const demo = readFileSync(new URL('../public/demo-tabs.html', import.meta.url), 'utf8');
     assert.match(demo, /<script src="\/vendor\/lucide-1\.41\.0\.min\.js"><\/script>/);
     assert.doesNotMatch(demo, /<script[^>]+src="https?:\/\/[^"]*lucide/);
-    for (const [path, digest] of packages) {
+    const motionPackages = [
+      ['/vendor/three-r128.min.js', '9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2'],
+      ['/vendor/gsap-3.12.5.min.js', '28033e449a31ebcc396e5be8b13b63152bf03094288fb5867034321927bce087'],
+      ['/vendor/jsqr-1.4.0.js', 'bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859']
+    ];
+    for (const [path] of motionPackages.slice(0, 2)) {
+      assert.ok(html.includes("loadScriptOnce('" + path + "')"));
+    }
+    const qrScriptUrl = html.match(/<script defer src="([^"]*sword-qr[.]js[?][^"]+)"/)?.[1];
+    assert.ok(qrScriptUrl);
+    const qrScript = await fetch(base + qrScriptUrl);
+    assert.equal(qrScript.status, 200);
+    assert.ok((await qrScript.text()).includes("JSQR_SRC = '" + motionPackages[2][0] + "'"));
+    for (const [path, digest] of [...packages, ...motionPackages]) {
       const response = await fetch(base + path);
       assert.equal(response.status, 200);
       assert.match(response.headers.get('content-type'), /javascript/);

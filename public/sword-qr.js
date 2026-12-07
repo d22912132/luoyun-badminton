@@ -21,7 +21,7 @@
 (function (root) {
   'use strict';
 
-  var JSQR_SRC = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+  var JSQR_SRC = '/vendor/jsqr-1.4.0.js';
   var QUIET = 4;               /* QR 標準靜區 4 模組 */
   var TILT0 = 0.98;            /* 起始斜俯角（弧度，約 56°） */
   var FLY = 0.78;              /* 單把飛劍飛行秒數 */

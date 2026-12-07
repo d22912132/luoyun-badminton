@@ -15,8 +15,6 @@
 <script src="/pwa.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://cdnjs.cloudflare.com">
-<link rel="preconnect" href="https://cdn.jsdelivr.net">
 <script>
   /* 靈氣特效等級：完整／精簡／關閉；未自選時，系統要求減少動態就預設關閉 */
   (function(){try{var f=localStorage.getItem('luoyun-fx');if(f!=='full'&&f!=='lite'&&f!=='off')f=matchMedia('(prefers-reduced-motion: reduce)').matches?'off':'full';document.documentElement.dataset.fx=f;}catch(e){document.documentElement.dataset.fx='full';}})();
@@ -33,7 +31,7 @@
 <!-- 圖示函式庫只在 render 時讀取 window.lucide；入殿劍陣用的 three.js／GSAP 改由 loadRitualLibs() 在需要儀式時才載入。 -->
 <script defer src="/vendor/lucide-1.41.0.min.js"></script>
 <!-- 門禁 QR 飛劍劍陣；jsQR 只在打開門禁彈窗時才延遲載入。 -->
-<script defer src="/sword-qr.js?v=20261026-continuous"></script>
+<script defer src="/sword-qr.js?v=local-jsqr-1.4.0"></script>
 
 <style>
   /* ================================================================
@@ -2633,8 +2631,8 @@
     if (window.THREE && window.gsap) return Promise.resolve();
     if (!_ritualLibs) {
       _ritualLibs = Promise.all([
-        window.THREE ? null : loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'),
-        window.gsap ? null : loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js')
+        window.THREE ? null : loadScriptOnce('/vendor/three-r128.min.js'),
+        window.gsap ? null : loadScriptOnce('/vendor/gsap-3.12.5.min.js')
       ]).catch(function (err) { _ritualLibs = null; throw err; });
     }
     return _ritualLibs;
@@ -7001,6 +6999,7 @@
 
     return E(Modal, {
       title: '自名冊點將', wide: true,
+      initialSelector: 'button[aria-label="關閉"]',
       sub: '已在陣列中的弟子不會重複出現', onClose: guard.close,
       footer: [
         E('span', { key: 'n', className: 'mr-auto text-[12px] ' + T3 },
@@ -7015,6 +7014,7 @@
             D('pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 ' + T3, E(Icon, { name: 'Search', size: 16 })),
             E('input', {
               value: q, onChange: function (ev2) { setQ(ev2.target.value); },
+              'aria-label': '搜尋道號、引薦人',
               placeholder: '搜尋道號、引薦人…', className: INPUT + ' pl-11'
             })),
           E(Btn, { variant: 'outline', size: 'sm', icon: 'CheckCheck', onClick: selectAll }, '全選 / 取消')),

@@ -54,7 +54,13 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
     ['/vendor/react-dom-18.3.1.production.min.js', 'text/javascript; charset=utf-8'],
     ['/vendor/react-18.3.1.MIT.txt', 'text/plain; charset=utf-8'],
     ['/vendor/lucide-1.41.0.min.js', 'text/javascript; charset=utf-8'],
-    ['/vendor/lucide-1.41.0.LICENSE.txt', 'text/plain; charset=utf-8']
+    ['/vendor/lucide-1.41.0.LICENSE.txt', 'text/plain; charset=utf-8'],
+    ['/vendor/three-r128.min.js', 'text/javascript; charset=utf-8'],
+    ['/vendor/three-r128.MIT.txt', 'text/plain; charset=utf-8'],
+    ['/vendor/gsap-3.12.5.min.js', 'text/javascript; charset=utf-8'],
+    ['/vendor/gsap-3.12.5.NOTICE.txt', 'text/plain; charset=utf-8'],
+    ['/vendor/jsqr-1.4.0.js', 'text/javascript; charset=utf-8'],
+    ['/vendor/jsqr-1.4.0.LICENSE.txt', 'text/plain; charset=utf-8']
   ]);
   const server = http.createServer(async (req, res) => {
     req.setEncoding('utf8');

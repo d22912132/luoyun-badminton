@@ -1,0 +1,4 @@
+GSAP 3.12.5
+Copyright 2024, GreenSock. All rights reserved.
+Distributed for use on this site under the GSAP Standard License.
+https://gsap.com/standard-license
