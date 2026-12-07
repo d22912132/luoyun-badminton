@@ -237,30 +237,6 @@ test('shared club: authentication, permissions, persistence, validation and conf
     } } });
     pub = (await request('/api/public')).body.events.find(e => e.id === eventId);
     assert.deepEqual(pub.lineup.courts[0].teamA, ['測試弟子']);
-
-    // Public /api/rest rejects invalid nickname, overlong strings, and non-roster attendees
-    assert.equal((await request('/api/rest', { eventId, nickname: '' }, '')).status, 400);
-    assert.equal((await request('/api/rest', { eventId, nickname: 'x'.repeat(85) }, '')).status, 400);
-    assert.equal((await request('/api/rest', { eventId, nickname: '陌生散修' }, '')).status, 404);
-
-    const verBeforeRest = state.version;
-    const restOn = await request('/api/rest', { eventId, nickname: '測試弟子', resting: true }, '');
-    assert.equal(restOn.status, 200);
-    assert.deepEqual(restOn.body.resting, ['測試弟子']);
-    assert.equal(restOn.body.version, verBeforeRest + 1);
-
-    const pubRest = (await request('/api/public')).body.events.find(e => e.id === eventId);
-    assert.deepEqual(pubRest.lineup.resting, ['測試弟子']);
-
-    // Stale editor using verBeforeRest is now rejected with 409
-    await act('updateLineup', { version: verBeforeRest, id: eventId, row: { lineup: { courts: [] } } }, ownerCookie, 409);
-
-    // Refresh state and reset rest
-    state = (await request('/api/state')).body;
-    const restOff = await request('/api/rest', { eventId, nickname: '測試弟子', resting: false }, '');
-    assert.equal(restOff.status, 200);
-    assert.deepEqual(restOff.body.resting, []);
-    state = (await request('/api/state')).body;
   });
   await t.test('草稿只供管理者查看，公開與收回公開保留名單，備份仍包含草稿', async () => {
     const original = state.events.find(e => e.id === eventId);
@@ -268,7 +244,6 @@ test('shared club: authentication, permissions, persistence, validation and conf
     await act('writeRoster', { id, roster: [{ rid: 'draft-row', memberId, status: 'going' }] });
     assert.ok(state.events.some(e => e.id === id));
     assert.equal((await request('/api/public', undefined, '')).body.events.some(e => e.id === id), false);
-    assert.equal((await request('/api/rest', { eventId: id, nickname: '測試弟子', resting: true }, '')).status, 404);
     assert.ok((await request('/api/backup')).body.events.some(e => e.id === id));
     await act('saveEvent', { id, row: { ...state.events.find(e => e.id === id), publication: 'published' } });
     const published = (await request('/api/public', undefined, '')).body.events.find(e => e.id === id);
@@ -373,6 +348,33 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal(backup.body.admins.some(function (admin) {
       return Object.hasOwn(admin, 'hash') || Object.hasOwn(admin, 'pin') || Object.values(admin).includes('1357');
     }), false);
+  });
+  await t.test('排位暫停時保留休息名單及版本，長老仍可維護活動名單', async () => {
+    const event = state.events.find(e => e.id === eventId);
+    const roster = event.roster;
+    await act('updateLineup', { id: eventId, row: { lineup: { ...event.lineup, resting: [roster[0].nickname] } } });
+    const before = (await request('/api/state')).body;
+    const savedEvent = before.events.find(e => e.id === eventId);
+    assert.deepEqual(savedEvent.lineup.resting, [roster[0].nickname]);
+
+    for (const cookie of ['', elderCookie]) {
+      const paused = await request('/api/rest', { eventId, nickname: roster[0].nickname, resting: false }, cookie);
+      assert.equal(paused.status, 403);
+      assert.equal(paused.body.error, '戰術排位暫停，休息名單目前無法更新');
+    }
+    assert.deepEqual((await request('/api/state')).body, before);
+
+    const guest = { rid: 'elder-roster-guest', nickname: '長老測試散修', gender: 'female', level: 4, status: 'going' };
+    await act('writeRoster', { version: before.version, id: eventId, roster: [...roster, guest] }, elderCookie);
+    assert.equal(state.logs[0].who, 'elder');
+    assert.equal(state.logs[0].detail, '新增：長老測試散修（入陣）');
+    const published = (await request('/api/public', undefined, '')).body.events.find(e => e.id === eventId);
+    assert.ok(published.roster.some(row => row.nickname === guest.nickname));
+
+    await act('writeRoster', { id: eventId, roster }, elderCookie);
+    assert.equal(state.logs[0].who, 'elder');
+    assert.equal(state.logs[0].detail, '移除：長老測試散修（入陣）');
+    assert.deepEqual(state.events.find(e => e.id === eventId).lineup, savedEvent.lineup);
   });
   await t.test('last super admin cannot be deleted or demoted; rollback is complete', async () => {
     const ad = state.admins.find(a => a.account === 'owner');

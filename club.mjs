@@ -538,6 +538,10 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(req.method === 'HEAD' ? '' : html);
       }
       if (!['GET', 'POST'].includes(req.method)) reject('不支援的請求', 405);
+      // 戰術排位暫停期間，舊版頁面也不能透過此入口修改休息名單。
+      if (req.method === 'POST' && path === '/api/rest') {
+        return json({ error: '戰術排位暫停，休息名單目前無法更新' }, 403);
+      }
       let body = {};
       if (req.method === 'POST') {
         const reqOrigin = req.headers.origin;
@@ -560,38 +564,6 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
       // and administrators through the authenticated management console only.
       if (req.method === 'POST' && path === '/api/intent') {
         return json({ error: '公開頁僅供查看，請聯絡長老或管理員更新名單' }, 403);
-      }
-      if (req.method === 'POST' && path === '/api/rest') {
-        const { eventId, nickname, resting } = body;
-        if (!eventId || typeof nickname !== 'string' || !nickname.trim() || nickname.trim().length > 80) reject('資料不正確');
-        const cleanName = nickname.trim();
-        db.transaction(() => {
-          state = getState();
-          const ev = state.events.find(x => x.id === eventId);
-          if (!ev || ev.publication === 'draft') reject('活動已不存在', 404);
-          const attendee = ev.roster.find(r => {
-            const m = state.members.find(x => x.id === r.memberId) || r;
-            return m.nickname.toLowerCase() === cleanName.toLowerCase();
-          });
-          if (!attendee) reject('非本場集結名單之弟子', 404);
-          const canonicalName = (state.members.find(x => x.id === attendee.memberId) || attendee).nickname;
-          if (!ev.lineup) ev.lineup = lineupData({});
-          const set = new Set((ev.lineup.resting || []).map(n => n.toLowerCase()));
-          if (resting) set.add(canonicalName.toLowerCase());
-          else set.delete(canonicalName.toLowerCase());
-          const nameMap = new Map();
-          for (const r of ev.roster) {
-            const m = state.members.find(x => x.id === r.memberId) || r;
-            nameMap.set(m.nickname.toLowerCase(), m.nickname);
-          }
-          ev.lineup.resting = Array.from(set).map(k => nameMap.get(k) || k);
-          ev.lineup.updatedAt = now();
-          ev.updatedAt = now();
-          state.version++;
-          state.updatedAt = now();
-          saveState(state);
-        });
-        return json({ ok: true, version: state.version, resting: state.events.find(x => x.id === eventId)?.lineup?.resting || [] });
       }
       if (req.method === 'GET' && path === '/api/session') return json({ me, needsSetup: !state.admins.length });
       if (req.method === 'POST' && ['/api/setup', '/api/login'].includes(path)) {
