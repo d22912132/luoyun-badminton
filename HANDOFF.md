@@ -28,6 +28,7 @@
 - b7ec2b5 是視覺改版：語意配色／動效 token、手機底部分頁列、活動頁工具列與段落捷徑、開團表單分區、名冊篩選、靈氣特效分級，以及 WebP 背景（附 JPG 備援）。規格與分階段說明在 [docs/visual-refresh-prompt.md](docs/visual-refresh-prompt.md)，已隨該提交納入版控。
 - 4d5de33 是視覺改版補完：換頁過場、活動頁縮小標題、儀式結束淡出、開團／額滿儀式每台裝置每場只播一次、圖示統一為 14／16／20、載入骨架貼合實際版面，以及已登入裝置載入時預留分頁列位置。
 - fc7825c 把頁首品牌改回「落雲宗羽球團」，英文副標改為「LUOYUN BADMINTON」（見下方既有行為第 1 點）。
+- 正式站版本 b3fc28fb-6d94-46c3-854e-cb6313e6daba 的動效展示頁改從本站載入預先編譯的 Tailwind 3.4.17，窄螢幕的四個分頁按鈕排為兩欄。73 項測試與 Cloudflare dry-run 通過。瀏覽器以 320／375／390px 直向及 844×390 橫向檢查四個分頁與深淺色，並驗證四種轉場、慢速及重播。正式站也驗證了 390px 的淺色與洞府轉場，展示頁與 CSS 和本機相符。
 - 正式站版本 c6bb09ac-35f8-470a-bc5c-f8869e1bcbb2 改由本站供應 Three.js、GSAP 與 jsQR。「自名冊點將」開啟時先聚焦關閉按鈕，讓手機可直接勾選，點搜尋欄才進入輸入。72 項測試與 Cloudflare dry-run 通過。隔離瀏覽器檢查深淺色的 320／375／390px 直向與 844×390 橫向，並驗證點將初始焦點、勾選寫入測試活動、手動搜尋、入殿依賴載入及門禁 QR 劍陣畫布。正式站網頁、資產、PWA 版本與 Service Worker 已比對，公開資料與部署前一致。390px 瀏覽器的正式站「檢查更新」回報已是最新版。使用者已在 iPhone Safari 和從主畫面開啟的 PWA 實測。兩種模式開啟「自名冊點將」時都可直接勾選人員，點搜尋欄才會跳出鍵盤。
 - Lucide 本站供應的 Cloudflare 版本 ID 為 bfb04aeb-6aa8-4e75-80a9-25f175b481ee。72 項測試與 Cloudflare dry-run 通過。隔離瀏覽器檢查深淺色的 320／375／390px 直向與 844×390 橫向，並驗證頁首圖示、門禁、掌門登入與管理分頁。正式站核對主畫面、展示頁、Lucide 檔案與授權、PWA 安裝清單與 Service Worker，公開資料與部署前一致。390px 的正式站瀏覽器畫面已確認圖示及「檢查更新」正常。此次未在實體手機上重新安裝 PWA。
 - React／ReactDOM 本站供應對應 6561a07，Cloudflare 版本 ID 為 b0f1c9d1-6659-43fd-936e-d3445cd14176。當時 72 項測試、Cloudflare dry-run、手機尺寸驗收與 PWA 檢查更新均通過。
@@ -187,7 +188,7 @@
 2026-12-04 整體檢查提出的其餘加強建議：
 
 1. 長老口令與登入失敗限制的強化暫緩，依使用者決定沿用現有規則與救援流程。
-2. 管理頁的 React、ReactDOM、Lucide、Three.js r128、GSAP 3.12.5 及 jsQR 1.4.0 均由本站供應。Three.js、GSAP 與 jsQR 取自官方 npm 套件，與原 CDN 檔案逐位元相同，並保留延遲載入。更新 jsQR 時也要更新 `public/sword-qr.js` 的路徑與 `console.html` 內載入該檔的版本參數。展示頁使用未固定版本的 Tailwind CDN，併入展示頁清理。
+2. 管理頁的 React、ReactDOM、Lucide、Three.js r128、GSAP 3.12.5 及 jsQR 1.4.0 均由本站供應。Three.js、GSAP 與 jsQR 取自官方 npm 套件，與原 CDN 檔案逐位元相同，並保留延遲載入。更新 jsQR 時也要更新 `public/sword-qr.js` 的路徑與 `console.html` 內載入該檔的版本參數。展示頁已改由本站供應獨立編譯的 Tailwind 3.4.17，修改展示頁 Tailwind class 時請依 README 指令重建 `public/demo-tailwind.css`。
 3. 後台每 5 秒抓完整 /api/state（正式站約 71KB，日誌約佔一半）；改成版本沒變就不重抓，日誌另外載入。
 4. 弟子名冊加「複製名冊／匯出 CSV」。
 5. console.html 目前 no-store，每次開都重新下載；可改為有新版才下載。

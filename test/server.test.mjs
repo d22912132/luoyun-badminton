@@ -89,6 +89,26 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal(swordQr.headers.get('content-type'), 'text/javascript; charset=utf-8');
     assert.ok((await swordQr.text()).includes('root.SwordQR'), '飛劍劍陣模組要能載入');
   });
+  await t.test('展示頁從本站載入預先編譯的 Tailwind 與 Lucide', async () => {
+    const demo = await fetch(base + '/demo-tabs.html');
+    assert.equal(demo.status, 200);
+    const html = await demo.text();
+    assert.match(html, /<link rel="stylesheet" href="\/demo-tailwind\.css">/);
+    assert.match(html, /<script src="\/vendor\/lucide-1\.41\.0\.min\.js"><\/script>/);
+    assert.doesNotMatch(html, /<script[^>]+src="https?:\/\//);
+    const css = await fetch(base + '/demo-tailwind.css');
+    assert.equal(css.status, 200);
+    assert.equal(css.headers.get('content-type'), 'text/css; charset=utf-8');
+    assert.equal(css.headers.get('cache-control'), 'no-cache');
+    assert.equal(css.headers.get('x-content-type-options'), 'nosniff');
+    const styles = await css.text();
+    assert.match(styles, /tailwindcss v3\.4\.17/);
+    assert.ok(styles.includes('drop-shadow(0 0 45px rgba(201,169,97,.85))'), '切換至洞府時動態插入的八卦動效也要有樣式');
+    assert.match(styles, /@media\s*\(min-width:640px\)/);
+    const license = await fetch(base + '/vendor/tailwindcss-3.4.17.MIT.txt');
+    assert.equal(license.status, 200);
+    assert.match(await license.text(), /MIT License/);
+  });
   await t.test('管理頁依序載入本站 React 與 Lucide，並延遲載入本站動畫與 QR 依賴', async () => {
     const packages = [
       ['/vendor/react-18.3.1.production.min.js', 'd949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd'],
@@ -98,9 +118,6 @@ test('shared club: authentication, permissions, persistence, validation and conf
     const html = await (await fetch(base + '/console.html')).text();
     const scripts = [...html.matchAll(/<script\s+(?:defer\s+)?src="([^"]*(?:react(?:-dom)?(?:-[\d.]+)?\.production|lucide(?:-[\d.]+)?)\.min\.js)"/g)].map(match => match[1]);
     assert.deepEqual(scripts, packages.map(([path]) => path));
-    const demo = readFileSync(new URL('../public/demo-tabs.html', import.meta.url), 'utf8');
-    assert.match(demo, /<script src="\/vendor\/lucide-1\.41\.0\.min\.js"><\/script>/);
-    assert.doesNotMatch(demo, /<script[^>]+src="https?:\/\/[^"]*lucide/);
     const motionPackages = [
       ['/vendor/three-r128.min.js', '9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2'],
       ['/vendor/gsap-3.12.5.min.js', '28033e449a31ebcc396e5be8b13b63152bf03094288fb5867034321927bce087'],

@@ -43,7 +43,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
   const swordQrJs = readFileSync(resolve(root, 'public/sword-qr.js'));
   const tailwindCssPath = resolve(root, 'public/tailwind.css');
   const tailwindCss = existsSync(tailwindCssPath) ? readFileSync(tailwindCssPath) : null;
-  const pwaAssets = new Map([
+  const publicAssets = new Map([
+    ['/demo-tabs.html', 'text/html; charset=utf-8'], ['/demo-tailwind.css', 'text/css; charset=utf-8'],
     ['/manifest.webmanifest', 'application/manifest+json'], ['/pwa.js', 'text/javascript; charset=utf-8'],
     ['/pwa.css', 'text/css; charset=utf-8'], ['/offline.html', 'text/html; charset=utf-8'],
     ['/favicon.svg', 'image/svg+xml'], ['/icons/apple-touch-icon.png', 'image/png'],
@@ -60,7 +61,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
     ['/vendor/gsap-3.12.5.min.js', 'text/javascript; charset=utf-8'],
     ['/vendor/gsap-3.12.5.NOTICE.txt', 'text/plain; charset=utf-8'],
     ['/vendor/jsqr-1.4.0.js', 'text/javascript; charset=utf-8'],
-    ['/vendor/jsqr-1.4.0.LICENSE.txt', 'text/plain; charset=utf-8']
+    ['/vendor/jsqr-1.4.0.LICENSE.txt', 'text/plain; charset=utf-8'],
+    ['/vendor/tailwindcss-3.4.17.MIT.txt', 'text/plain; charset=utf-8']
   ]);
   const server = http.createServer(async (req, res) => {
     req.setEncoding('utf8');
@@ -72,7 +74,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
       return res.end(Buffer.from(await pwa.arrayBuffer()));
     }
     const vendorType = vendorAssets.get(url.pathname);
-    const assetType = vendorType || pwaAssets.get(url.pathname);
+    const assetType = vendorType || publicAssets.get(url.pathname);
     if (assetType) {
       if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
       const content = readFileSync(resolve(root, 'public' + url.pathname));

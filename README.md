@@ -171,3 +171,9 @@ npm test
 - `Dockerfile`：單容器部署，資料放在獨立持久磁碟。
 
 入殿等儀式需要時從本站延遲載入 Three.js r128 與 GSAP 3.12.5。三份動畫與 QR 依賴的授權資訊放在 `public/vendor/`。管理頁的 Tailwind 由本站供應，Google Fonts 載入失敗時會退回系統字型。每面場以 7 人計，超額報名會警示，候補轉正由管理者決定。
+
+動效展示頁 `/demo-tabs.html` 使用本站供應的 `public/demo-tailwind.css`。修改展示頁的 Tailwind class 後，在專案根目錄執行下列指令，並將重新產生的 CSS 一併提交。掃描範圍包含同一個 HTML 裡的分頁與動效樣板。
+
+```powershell
+npx.cmd --yes tailwindcss@3.4.17 --input ./tailwind.input.css --content ./public/demo-tabs.html --output ./public/demo-tailwind.css --minify
+```
