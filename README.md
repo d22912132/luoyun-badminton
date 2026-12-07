@@ -164,9 +164,10 @@ npm test
 - `server.mjs`：本機／自備主機 HTTP 與 SQLite。
 - `worker.mjs`、`wrangler.jsonc`：Cloudflare 免費雲端執行與持久儲存。
 - `console.html`：React 18.3.1 UMD 管理介面，透過共用 API 運作。React 與 ReactDOM 從本站的 `public/vendor/` 供應，隨專案提供原始 MIT 授權。
+- `public/vendor/`：本站也供應 Lucide 1.41.0 圖示腳本，供管理頁及展示頁使用，並附上原始 ISC 與 Feather 圖示的 MIT 授權。
 - `index.html`：零 JavaScript 相依套件的公開名單；伺服器注入即時資料模式。
 - `public/sword-qr.js`：門禁 QR「萬劍歸宗」劍陣。打開門禁彈窗時才從 CDN 延遲載入 jsQR，把 QR 圖片取樣回模組矩陣，再以飛劍拼成可掃描的劍陣；完成前會先自我解碼驗證，失敗或離線時自動顯示原圖。輕觸劍陣可略過或重播動畫，「螢幕增亮」會立即定格成白底高對比。
 - `test/server.test.mjs`：API 整合測試，GitHub Actions 自動執行。
 - `Dockerfile`：單容器部署，資料放在獨立持久磁碟。
 
-管理頁向 CDN 載入 Lucide，儀式需要時再載入 Three.js 與 GSAP，門禁劍陣使用的 jsQR 也延遲載入。Tailwind 由本站供應，Google Fonts 載入失敗時會退回系統字型。每面場以 7 人計，超額報名會警示，候補轉正由管理者決定。
+儀式需要時從 CDN 延遲載入 Three.js 與 GSAP，門禁劍陣使用的 jsQR 也延遲載入。管理頁的 Tailwind 由本站供應，Google Fonts 載入失敗時會退回系統字型。每面場以 7 人計，超額報名會警示，候補轉正由管理者決定。

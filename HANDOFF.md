@@ -24,11 +24,12 @@
 ## 交接基準與專案現況
 
 - 本機分支：codex/complete-app，追蹤 origin/main；GitHub 主線為 main。
-- React 本站供應改動前，本機與 GitHub main 同為 e5d696181aff2ef7c1e48fdb9fc21bd63325e9c4，沒有領先或落後的提交。既有的 .claude/ 設定只保存在本機。
+- Lucide 本站供應改動前，本機與 GitHub main 同為 6561a07fa299debf2669026a80aec75850048a3f，沒有領先或落後的提交。既有的 .claude/ 設定只保存在本機。
 - b7ec2b5 是視覺改版：語意配色／動效 token、手機底部分頁列、活動頁工具列與段落捷徑、開團表單分區、名冊篩選、靈氣特效分級，以及 WebP 背景（附 JPG 備援）。規格與分階段說明在 [docs/visual-refresh-prompt.md](docs/visual-refresh-prompt.md)，已隨該提交納入版控。
 - 4d5de33 是視覺改版補完：換頁過場、活動頁縮小標題、儀式結束淡出、開團／額滿儀式每台裝置每場只播一次、圖示統一為 14／16／20、載入骨架貼合實際版面，以及已登入裝置載入時預留分頁列位置。
 - fc7825c 把頁首品牌改回「落雲宗羽球團」，英文副標改為「LUOYUN BADMINTON」（見下方既有行為第 1 點）。
-- 最近一次正式站更新改由本站供應 React／ReactDOM，Cloudflare 版本 ID 為 b0f1c9d1-6659-43fd-936e-d3445cd14176。72 項測試與 Cloudflare dry-run 通過。隔離瀏覽器驗證深淺色的 320／375／390px 直向與 844×390 橫向、名單搜尋與清除、掌門登入。正式站核對腳本與授權檔逐位元相符、可長期快取，公開資料與部署前一致，PWA 安裝清單、Service Worker 版本及 390px 頁面的「檢查更新」均正常。此次未在實體手機上重新安裝 PWA。
+- 最近一次正式站更新改由本站供應 Lucide，Cloudflare 版本 ID 為 bfb04aeb-6aa8-4e75-80a9-25f175b481ee。72 項測試與 Cloudflare dry-run 通過。隔離瀏覽器檢查深淺色的 320／375／390px 直向與 844×390 橫向，並驗證頁首圖示、門禁、掌門登入與管理分頁。正式站核對主畫面、展示頁、Lucide 檔案與授權、PWA 安裝清單與 Service Worker，公開資料與部署前一致。390px 的正式站瀏覽器畫面已確認圖示及「檢查更新」正常。此次未在實體手機上重新安裝 PWA。
+- React／ReactDOM 本站供應對應 6561a07，Cloudflare 版本 ID 為 b0f1c9d1-6659-43fd-936e-d3445cd14176。當時 72 項測試、Cloudflare dry-run、手機尺寸驗收與 PWA 檢查更新均通過。
 - 掌門備份提醒對應 e5d6961，Cloudflare 版本 ID 為 ec16ea70-42a7-4a8d-8016-96a38e9d8465。71 項測試與 Cloudflare dry-run 通過。隔離瀏覽器驗證掌門提醒、略過今日、實際下載 JSON 和長老權限，並檢查深淺色手機版面。正式站公開資料與發布前相同，且訪客無法取得備份。
 - 30 天保持登入與密碼管理員自動填寫對應 c1a0116，Cloudflare 版本 ID 為 8e71a108-efa3-4e4f-af53-cad24190bf72。當時 70 項測試、Cloudflare dry-run 及手機尺寸的登入、重新整理與登出均通過。
 - 正式站手機 PWA 已由使用者實測。勾選保持登入後，關閉 PWA 再開啟仍維持登入。登出後重開登入視窗，手機可自動填寫已儲存的帳號與密碼。
@@ -46,7 +47,7 @@
 - worker.mjs：Cloudflare Worker 與 Durable Object。
 - wrangler.jsonc：Cloudflare 部署設定。
 - public/：網站靜態資產，包含 PWA 與門禁 QR 程式。
-- public/vendor/：本站供應的 React／ReactDOM 18.3.1 正式版 UMD 與 MIT 授權，取自兩個官方 npm 套件並已確認和原 CDN 檔逐位元相同。版本檔名可長期快取，更新時用新檔名，同步調整 console.html、server.mjs 的資產清單與測試雜湊。
+- public/vendor/：本站供應的 React／ReactDOM 18.3.1 與 Lucide 1.41.0 正式版 UMD 及原始授權。檔案取自官方 npm 套件，與原 CDN 檔逐位元相同。版本檔名可長期快取，更新時用新檔名，同步調整 console.html、server.mjs 的資產清單與測試雜湊；Lucide 也要更新 public/demo-tabs.html 的引用。
 - pwa.mjs、service-worker.js：版本資訊與更新／離線機制。
 - test/：自動化測試。
 - data/：既有本機資料，必須保留。
@@ -185,7 +186,7 @@
 2026-12-04 整體檢查提出的其餘加強建議：
 
 1. 長老口令與登入失敗限制的強化暫緩，依使用者決定沿用現有規則與救援流程。
-2. React 與 ReactDOM 已改由本站供應。其餘 CDN 腳本仍可取得，且尚未加上子資源完整性檢查。建議先處理初始載入的 Lucide 1.41.0，再處理延遲載入的 Three.js r128、GSAP 3.12.5 與 jsQR 1.4.0。展示頁單獨使用未固定版本的 Tailwind CDN，併入展示頁清理。
+2. React、ReactDOM 與 Lucide 已改由本站供應。後續可處理仍由 CDN 延遲載入的 Three.js r128、GSAP 3.12.5 與 jsQR 1.4.0。展示頁使用未固定版本的 Tailwind CDN，併入展示頁清理。
 3. 後台每 5 秒抓完整 /api/state（正式站約 71KB，日誌約佔一半）；改成版本沒變就不重抓，日誌另外載入。
 4. 弟子名冊加「複製名冊／匯出 CSV」。
 5. console.html 目前 no-store，每次開都重新下載；可改為有新版才下載。

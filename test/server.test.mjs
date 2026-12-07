@@ -89,14 +89,18 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal(swordQr.headers.get('content-type'), 'text/javascript; charset=utf-8');
     assert.ok((await swordQr.text()).includes('root.SwordQR'), '飛劍劍陣模組要能載入');
   });
-  await t.test('正式管理頁按順序載入已校驗的本站 React 套件', async () => {
+  await t.test('管理頁依序載入已校驗的本站 React 與 Lucide', async () => {
     const packages = [
       ['/vendor/react-18.3.1.production.min.js', 'd949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd'],
-      ['/vendor/react-dom-18.3.1.production.min.js', '35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d']
+      ['/vendor/react-dom-18.3.1.production.min.js', '35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d'],
+      ['/vendor/lucide-1.41.0.min.js', 'fc3ec2766fddfbe26905acbd3a46e2bad7a8f8ac7ef5f30e3707b5abb750cf9a']
     ];
     const html = await (await fetch(base + '/console.html')).text();
-    const scripts = [...html.matchAll(/<script\s+src="([^"]*react(?:-dom)?(?:-[\d.]+)?\.production\.min\.js)"/g)].map(match => match[1]);
+    const scripts = [...html.matchAll(/<script\s+(?:defer\s+)?src="([^"]*(?:react(?:-dom)?(?:-[\d.]+)?\.production|lucide(?:-[\d.]+)?)\.min\.js)"/g)].map(match => match[1]);
     assert.deepEqual(scripts, packages.map(([path]) => path));
+    const demo = readFileSync(new URL('../public/demo-tabs.html', import.meta.url), 'utf8');
+    assert.match(demo, /<script src="\/vendor\/lucide-1\.41\.0\.min\.js"><\/script>/);
+    assert.doesNotMatch(demo, /<script[^>]+src="https?:\/\/[^"]*lucide/);
     for (const [path, digest] of packages) {
       const response = await fetch(base + path);
       assert.equal(response.status, 200);
@@ -113,6 +117,11 @@ test('shared club: authentication, permissions, persistence, validation and conf
     const license = await fetch(base + '/vendor/react-18.3.1.MIT.txt');
     assert.equal(license.status, 200);
     assert.match(await license.text(), /MIT License/);
+    const lucideLicense = await fetch(base + '/vendor/lucide-1.41.0.LICENSE.txt');
+    assert.equal(lucideLicense.status, 200);
+    const licenseText = await lucideLicense.text();
+    assert.match(licenseText, /ISC License/);
+    assert.match(licenseText, /MIT License/);
   });
   await t.test('first setup requires a secret and secure password; no second setup', async () => {
     assert.equal((await request('/api/setup', { ...owner, token: 'wrong' })).status, 403);
