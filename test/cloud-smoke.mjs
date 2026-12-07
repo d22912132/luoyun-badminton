@@ -14,11 +14,18 @@ if ((await api('session')).body.needsSetup) {
 const login = await api('login', owner); assert.equal(login.status, 200, JSON.stringify(login.body));
 assert.match(login.cookie, /Secure/); cookie = login.cookie.split(';')[0];
 let state = (await api('state')).body;
+assert.equal((await api('session')).body.version, state.version);
+const leanState = await api('state?logs=0');
+assert.equal(leanState.status, 200);
+assert.equal(leanState.body.version, state.version);
+assert.ok(!Object.hasOwn(leanState.body, 'logs'));
+assert.deepEqual((await api('logs?limit=4')).body, { version: state.version, logs: state.logs.slice(0, 4) });
 const initialCount = state.events.length;
 const row = { title: 'Worker-' + Date.now(), date: '2099-10-01', dateText: '10/1', startTime: '10:00', endTime: '12:00', courts: 1, fee: 200, place: '本機測試', note: '',
   publication: 'draft', signupDeadline: '2099-09-30T23:00', cancellationDeadline: '2099-09-29T23:00' };
-const created = await api('action', { action: 'saveEvent', version: state.version, row });
+const created = await api('action?logs=0', { action: 'saveEvent', version: state.version, row });
 assert.equal(created.status, 200, JSON.stringify(created.body));
+assert.ok(!Object.hasOwn(created.body, 'logs'));
 const id = created.body.resultId;
 state = created.body;
 assert.equal((await api('public')).body.events.some(e => e.id === id), false, '草稿不可出現在公開資料');
@@ -44,4 +51,5 @@ const removed = await api('action', { action: 'removeEvent', version: state.vers
 assert.equal(removed.status, 200); assert.equal(removed.body.events.length, initialCount);
 assert.equal((await api('logout', {})).status, 200);
 assert.equal((await api('state')).status, 401);
+assert.equal((await api('logs')).status, 401);
 console.log('Cloudflare runtime: setup, secure login, draft privacy, publication, separate deadlines, public roster identity, Unicode data, conflicts, rollback, deletion and logout passed.');

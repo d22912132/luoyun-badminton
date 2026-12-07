@@ -32,9 +32,10 @@ function renderEvents(events,isAdmin=false,kind='upcoming'){
   const E=(tag,props,...children)=>({tag,props,children});
   const ctx=vm.createContext({E,D:(className,...children)=>E('div',{className},...children),S:()=>null,
     eventEnded:ev=>!!ev.ended,PageHead:'PageHead',Btn:'Btn',Icon:'Icon',TrialCalendar:'TrialCalendar',EventCard:'EventCard',
-    FirstRun:'FirstRun',Empty:'Empty',ReadOnlyHint:'ReadOnlyHint',JADE:'jade',T1:'primary',T2:'body',T3:'muted'});
+    FirstRun:'FirstRun',Empty:'Empty',ReadOnlyHint:'ReadOnlyHint',JADE:'jade',T1:'primary',T2:'body',T3:'muted',
+    useAuditLogs:()=>({logs:[]})});
   vm.runInContext(html.slice(html.indexOf('  function EventsList('),html.indexOf('  /* ---------------- board tab')),ctx);
-  return ctx.EventsList({events,isAdmin,eventList:kind,logs:[]});
+  return ctx.EventsList({events,isAdmin,eventList:kind});
 }
 function flatten(node){if(Array.isArray(node))return node.flatMap(flatten);if(!node||typeof node!=='object')return[];return[node,...flatten(node.children)];}
 

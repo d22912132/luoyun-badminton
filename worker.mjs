@@ -29,7 +29,7 @@ export class Club extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     const req = {
-      method: request.method, url: url.pathname, origin: url.origin,
+      method: request.method, url: url.pathname + url.search, origin: url.origin,
       headers: Object.fromEntries(request.headers),
       socket: { remoteAddress: request.headers.get('CF-Connecting-IP') || 'local' },
       async *[Symbol.asyncIterator]() {

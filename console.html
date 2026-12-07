@@ -2639,9 +2639,46 @@
   }
   function fxLevelNow() { return document.documentElement.dataset.fx || 'full'; }
 
+  async function api(path, body) {
+    var response = await fetch('/api/' + path, {
+      method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(12000)
+    });
+    var data = await response.json();
+    if (!response.ok) throw Object.assign(new Error(data.error || '連線失敗'), { status: response.status });
+    return data;
+  }
+
+  /* 日誌只在顯示它的頁面載入，離開頁面或切換帳號時忽略舊請求。 */
+  function useAuditLogs(adminId, version, limit) {
+    var a = useState(null), result = a[0], setResult = a[1];
+    var b = useState(0), reloadKey = b[0], setReloadKey = b[1];
+    var current = adminId && limit && result && result.adminId === adminId ? result : null;
+    useEffect(function () {
+      if (!adminId || !limit) return;
+      var active = true;
+      api(limit === 4 ? 'logs?limit=4' : 'logs').then(function (data) {
+        if (active) setResult({ adminId: adminId, version: version, reloadKey: reloadKey, logs: data.logs, error: '' });
+      }).catch(function (err) {
+        if (!active) return;
+        setResult(function (previous) {
+          var rows = err.status !== 401 && previous && previous.adminId === adminId ? previous.logs : [];
+          return { adminId: adminId, version: version, reloadKey: reloadKey, logs: rows, error: err.message };
+        });
+      });
+      return function () { active = false; };
+    }, [adminId, version, limit, reloadKey]);
+    var loading = !!(adminId && limit && (!current || current.version !== version || current.reloadKey !== reloadKey));
+    return {
+      logs: current ? current.logs : [], error: !loading && current ? current.error : '', loading: loading,
+      reload: function () { setReloadKey(function (key) { return key + 1; }); }
+    };
+  }
+
   /* ---------------- app ---------------- */
   function App() {
-    var a = useState({ members: [], events: [], venues: [], intents: [], admins: [], logs: [] }), state = a[0], setState = a[1];
+    var a = useState({}), state = a[0], setState = a[1];
     var b = useState(false), ready = b[0], setReady = b[1];
     var g = useState(readRoute), route = g[0], setRoute = g[1], tab = route.tab, openEventId = route.event;
     var routeRef = useRef(route), routeUrl = useRef(location.href), unsavedRef = useRef(false);
@@ -2699,7 +2736,8 @@
       if (color) color.content = theme === 'light' ? '#F4EEE2' : '#0A1215';
     }, [theme]);
     var version = useRef(-1), lock = useRef(false), toastTimers = useRef([]), fxTimer = useRef(null), epoch = useRef(0), landingPlayed = useRef(false), riteFrame = useRef(null), riteReady = useRef(false), landingWaiting = useRef(false), landingTimer = useRef(null), lastSnap = useRef('');
-    var members = state.members || [], events = state.events || [], venues = state.venues || [], intents = state.intents || [], admins = state.admins || [], logs = state.logs || [];
+    var syncedAdmin = useRef(null), setSyncMinute = useState(-1)[1];
+    var members = state.members || [], events = state.events || [], venues = state.venues || [], intents = state.intents || [], admins = state.admins || [];
     var isAdmin = !!me, isSuper = !!(me && me.superAdmin), dbx = true;
 
     function toggleTheme() {
@@ -2796,17 +2834,7 @@
       window.addEventListener('popstate', onPop);
       return function () { window.removeEventListener('popstate', onPop); };
     }, []);
-    async function api(path, body) {
-      var response = await fetch('/api/' + path, {
-        method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', cache: 'no-store',
-        headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(12000)
-      });
-      var data = await response.json();
-      if (!response.ok) throw Object.assign(new Error(data.error || '連線失敗'), { status: response.status });
-      return data;
-    }
-    /* 輪詢去重：內容與上次相同就不 setState，避免每 5 秒整頁重新 render。 */
+    /* 公開資料維持原本的輪詢去重。 */
     function sameSnap(key, data) {
       var snap = '';
       // 即使名單未變，也每分鐘重算活動結束、截止與 QR 效期狀態。
@@ -2816,37 +2844,58 @@
       return false;
     }
     function accept(data) {
-      if (data.version < version.current) return;
+      syncedAdmin.current = data.me ? data.me.id : null;
       version.current = data.version; setSyncLabel('已同步・每 5 秒更新');
-      if (sameSnap('state:', data)) return;
+      lastSnap.current = '';
       setState(data); setMe(data.me);
+    }
+    function clearAdmin() {
+      if (!syncedAdmin.current) return;
+      syncedAdmin.current = null; version.current = -1; lastSnap.current = '';
+      setMe(null); setState({});
     }
     async function refresh() {
       var requestEpoch = epoch.current, session = await api('session');
       if (requestEpoch !== epoch.current) return;
       setNeedsSetup(session.needsSetup);
+      if (!session.me || syncedAdmin.current !== session.me.id) clearAdmin();
       if (session.me) {
-        var data = await api('state'); if (requestEpoch === epoch.current) accept(data);
-      } else {
-        var publicData = await api('public');
-        if (requestEpoch !== epoch.current) return;
-        version.current = publicData.version;
-        setSyncLabel('公開佈告・每 5 秒更新');
-        if (routeRef.current.tab !== 'events' || routeRef.current.list === 'drafts') navigate('events', routeRef.current.event, true, 'upcoming');
-        if (sameSnap('public:', publicData)) return;
-        setMe(null);
-        setState({ members: [], events: publicData.events || [], venues: publicData.venues || [], intents: [], admins: [], logs: [] });
+        if (syncedAdmin.current === session.me.id && session.version === version.current) {
+          setSyncLabel('已同步・每 5 秒更新');
+          // 資料相同時仍每分鐘更新活動截止與 QR 效期的顯示。
+          setSyncMinute(Math.floor(Date.now() / 60000));
+          return;
+        }
+        try {
+          var data = await api('state?logs=0');
+          if (requestEpoch === epoch.current) accept(data);
+          return;
+        } catch (err) {
+          if (requestEpoch !== epoch.current) return;
+          if (err.status !== 401) throw err;
+          clearAdmin();
+        }
       }
+      var publicData = await api('public');
+      if (requestEpoch !== epoch.current) return;
+      version.current = publicData.version;
+      setSyncLabel('公開佈告・每 5 秒更新');
+      if (routeRef.current.tab !== 'events' || routeRef.current.list === 'drafts') navigate('events', routeRef.current.event, true, 'upcoming');
+      if (sameSnap('public:', publicData)) return;
+      setMe(null);
+      setState({ events: publicData.events || [], venues: publicData.venues || [] });
     }
     useEffect(function () {
-      var alive = true, timer;
+      var alive = true, running = false, timer;
       async function tick() {
+        running = true;
+        var requestEpoch = epoch.current;
         try { if (!lock.current && !document.hidden) { await refresh(); setError(function (old) { return old === '無法連上伺服器，請稍後再試；本機使用時請確認 npm start 已啟動。' ? '' : old; }); } }
-        catch (err) { if (alive) { setSyncLabel('連線中斷，正在重試'); setError('無法連上伺服器，請稍後再試；本機使用時請確認 npm start 已啟動。'); } }
-        finally { if (alive) { setReady(true); if (!landingPlayed.current) { landingPlayed.current = true; requestAnimationFrame(function () { requestAnimationFrame(function () { if (alive && startLandingRef.current) startLandingRef.current(); }); }); } timer = setTimeout(tick, 5000); } }
+        catch (err) { if (alive && requestEpoch === epoch.current) { setSyncLabel('連線中斷，正在重試'); setError('無法連上伺服器，請稍後再試；本機使用時請確認 npm start 已啟動。'); } }
+        finally { running = false; if (alive) { setReady(true); if (!landingPlayed.current) { landingPlayed.current = true; requestAnimationFrame(function () { requestAnimationFrame(function () { if (alive && startLandingRef.current) startLandingRef.current(); }); }); } timer = setTimeout(tick, 5000); } }
       }
       function onVis() {
-        if (!document.hidden && !lock.current && alive) {
+        if (!document.hidden && !lock.current && alive && !running) {
           clearTimeout(timer);
           tick();
         }
@@ -2886,7 +2935,7 @@
       if (lock.current) return false;
       lock.current = true; epoch.current++; setBusy(true); setError('');
       try {
-        var data = await api('action', Object.assign({ action: name, version: modal ? modal.version : version.current }, payload));
+        var data = await api('action?logs=0', Object.assign({ action: name, version: modal ? modal.version : version.current }, payload));
         accept(data);
         unsavedRef.current = false;
         setModalState(function (old) { return old ? Object.assign({}, old, { version: data.version }) : null; });
@@ -2960,10 +3009,9 @@
     useEffect(function () {
       if (modal && modal.type === 'login' && fxLevel === 'full') loadRitualLibs().catch(function () {});
     }, [modal && modal.type, fxLevel]);
-    function loadLogs() {} // Logs arrive with the shared state.
     var openEvent = events.filter(function (x) { return x.id === openEventId; })[0] || null;
     var ctx = {
-      members: members, events: events, venues: venues, intents: intents, admins: admins, logs: logs, me: me, isAdmin: isAdmin, isSuper: isSuper, dbx: dbx,
+      members: members, events: events, venues: venues, intents: intents, admins: admins, dataVersion: state.version, me: me, isAdmin: isAdmin, isSuper: isSuper, dbx: dbx,
       needsSetup: needsSetup, busy: busy, error: error, syncLabel: syncLabel,
       flash: flash, setModal: setModal, needAdmin: needAdmin, api: api,
       saveMember: saveMember, removeMember: removeMember,
@@ -2971,7 +3019,7 @@
       updateLineup: updateLineup, callLineup: callLineup, setRiteMounted: setRiteMounted, replayRite: replayRite,
       saveAdmin: saveAdmin, removeAdmin: removeAdmin, changePin: changePin, changeHonorific: changeHonorific,
       saveVenue: saveVenue, removeVenue: removeVenue, approveIntent: approveIntent, rejectIntent: rejectIntent,
-      login: login, logout: logout, loadLogs: loadLogs, backup: backup,
+      login: login, logout: logout, backup: backup,
       setTab: setTab, setOpenEventId: setOpenEventId, theme: theme, toggleTheme: toggleTheme,
       navigate: navigate, eventList: route.list, unsavedRef: unsavedRef, requestDiscard: requestDiscard,
       playTabRitual: playTabRitual, fxLevel: fxLevel, setFxLevel: setFxLevel
@@ -3464,6 +3512,7 @@
 
   /* ---------------- events list ---------------- */
   function EventsList(p) {
+    var recentAudit = useAuditLogs(p.me && p.me.id, p.dataVersion, 4);
     var kind = p.eventList || 'upcoming';
     var groups = { upcoming: [], history: [], drafts: [] };
     p.events.forEach(function (ev) { groups[ev.publication === 'draft' ? 'drafts' : (eventEnded(ev) ? 'history' : 'upcoming')].push(ev); });
@@ -3496,9 +3545,9 @@
               E(Btn, { key: 'qr', variant: 'soft', icon: 'QrCode', onClick: function () { p.setModal({ type: 'gateQr', date: todayKey() }); } }, '門禁玉令'),
               E(Btn, { key: 'history', variant: 'ghost', icon: 'History', onClick: function () { p.navigate('events', null, false, 'history'); } }, '查看歷史活動')] : null })),
       D('event-calendar-section', E(TrialCalendar, { p: p })),
-      p.logs.length ? D('mt-6 card-panel inlay p-5',
+      recentAudit.logs.length ? D('mt-6 card-panel inlay p-5',
         D('mb-3 flex items-center gap-2 ' + T3, E(Icon, { name: 'History', size: 14 }), S('type-caption tracking-wide', '近期共編異動')),
-        p.logs.slice(0, 4).map(function (l, i) {
+        recentAudit.logs.map(function (l, i) {
           return D('flex items-center gap-3 border-t border-[var(--hair)] py-2.5 type-meta', { key: i },
             S('num shrink-0 ' + T3, fmtTime(l.t)),
             function () {
@@ -6132,9 +6181,9 @@
     var a = useState('admins'), sub = a[0], setSub = a[1];
     var b = useState(''), q = b[0], setQ = b[1];
 
-    useEffect(function () { if (sub === 'logs') p.loadLogs(); }, [sub]);
+    var audit = useAuditLogs(p.me && p.me.id, p.dataVersion, sub === 'logs' ? 400 : 0);
 
-    var logRows = p.logs.filter(function (l) {
+    var logRows = audit.logs.filter(function (l) {
       var t = q.trim().toLowerCase();
       if (!t) return true;
       return [l.who, l.name, l.act, l.target, l.detail].join(' ').toLowerCase().indexOf(t) >= 0;
@@ -6177,7 +6226,7 @@
               E('p', { className: 'mt-1.5 text-[12.5px] ' + T3 }, '入殿後才能檢視長老名冊與宗門日誌'))),
           E(Btn, { variant: 'primary', icon: 'LogIn', nub: 'ArrowRight', onClick: function () { p.setModal({ type: 'login' }); } }, '入殿'))
         : (sub === 'admins' ? E(AdminList, { p: p })
-          : E(LogList, { p: p, q: q, setQ: setQ, rows: logRows, exportCsv: exportCsv })));
+          : E(LogList, { audit: audit, q: q, setQ: setQ, rows: logRows, exportCsv: exportCsv })));
   }
 
   function AdminList(props) {
@@ -6253,7 +6302,7 @@
   }
 
   function LogList(props) {
-    var p = props.p;
+    var audit = props.audit;
     return D('mt-6',
       D('flex flex-wrap items-center justify-between gap-2 pb-4',
         D('relative min-w-[220px] flex-1',
@@ -6263,10 +6312,12 @@
             placeholder: '搜尋身分、動作、對象、細節…', 'aria-label': '搜尋宗門日誌', className: INPUT + ' pl-11'
           })),
         D('flex gap-2',
-          E(Btn, { variant: 'outline', icon: 'RefreshCw', onClick: p.loadLogs }, '重新載入'),
-          E(Btn, { variant: 'outline', icon: 'Copy', onClick: props.exportCsv }, '複製 CSV'))),
+          E(Btn, { variant: 'outline', icon: 'RefreshCw', onClick: audit.reload, disabled: audit.loading }, '重新載入'),
+          E(Btn, { variant: 'outline', icon: 'Copy', onClick: props.exportCsv, disabled: !props.rows.length }, '複製 CSV'))),
+      audit.loading ? E('p', { role: 'status', className: 'mb-3 type-meta ' + T2 }, '宗門日誌載入中…') : null,
+      audit.error ? E('p', { role: 'alert', className: 'mb-3 type-meta ' + CIN }, '無法載入宗門日誌，請重新載入。') : null,
       props.rows.length === 0
-        ? E(Empty, { icon: 'ScrollText', title: '日誌尚無記載', hint: '任何收錄、修改、撤除與狀態調整都會自動寫入，保留最近 400 筆。' })
+        ? (!audit.loading && !audit.error ? E(Empty, { icon: 'ScrollText', title: audit.logs.length ? '沒有符合搜尋的日誌' : '日誌尚無記載', hint: '任何收錄、修改、撤除與狀態調整都會自動寫入，保留最近 400 筆。' }) : null)
         : D(CARD + ' scroll-x overflow-hidden',
           E('table', { className: 'w-full min-w-[680px] table-fixed border-collapse text-left' },
             E('colgroup', null,

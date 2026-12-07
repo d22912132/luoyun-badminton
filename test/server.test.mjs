@@ -424,6 +424,36 @@ test('shared club: authentication, permissions, persistence, validation and conf
       return Object.hasOwn(admin, 'hash') || Object.hasOwn(admin, 'pin') || Object.values(admin).includes('1357');
     }), false);
   });
+  await t.test('管理輪詢可依版本略過資料，日誌獨立讀取並保留舊版回應', async () => {
+    for (const path of ['/api/state?logs=0', '/api/logs', '/api/logs?limit=4']) {
+      assert.equal((await request(path, undefined, '')).status, 401);
+    }
+    const session = await request('/api/session', undefined, elderCookie);
+    assert.equal(session.body.version, state.version);
+    assert.equal(session.body.me.id, elderId);
+    const previous = session.body.version;
+    const row = state.events.find(event => event.id === eventId);
+    const saved = await request('/api/action?logs=0', { action: 'saveEvent', version: previous, id: eventId, row });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.version, previous + 1);
+    assert.equal(saved.body.resultId, eventId);
+    assert.ok(!Object.hasOwn(saved.body, 'logs'));
+    const stale = await request('/api/action?logs=0', { action: 'saveEvent', version: previous, id: eventId, row }, elderCookie);
+    assert.equal(stale.status, 409);
+    assert.equal((await request('/api/session', undefined, elderCookie)).body.version, saved.body.version);
+    const latest = await fetch(base + '/api/state?logs=0', { headers: { Cookie: elderCookie } });
+    assert.equal(latest.status, 200);
+    assert.equal(latest.headers.get('cache-control'), 'no-store');
+    const latestState = await latest.json();
+    assert.ok(!Object.hasOwn(latestState, 'logs'));
+    assert.equal(latestState.version, saved.body.version);
+    assert.deepEqual(latestState.events, saved.body.events);
+    state = (await request('/api/state')).body;
+    assert.ok(state.logs.length > 4);
+    assert.deepEqual((await request('/api/logs', undefined, elderCookie)).body, { version: state.version, logs: state.logs });
+    assert.deepEqual((await request('/api/logs?limit=4', undefined, elderCookie)).body, { version: state.version, logs: state.logs.slice(0, 4) });
+    assert.deepEqual((await request('/api/backup')).body.logs, state.logs);
+  });
   await t.test('排位暫停時保留休息名單及版本，長老仍可維護活動名單', async () => {
     const event = state.events.find(e => e.id === eventId);
     const roster = event.roster;

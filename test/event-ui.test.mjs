@@ -5,6 +5,58 @@ import vm from 'node:vm';
 
 const html = readFileSync(new URL('../console.html', import.meta.url), 'utf8');
 
+test('管理輪詢同版本只查登入狀態，版本或帳號變更才下載資料', async () => {
+  const owner = { id: 'owner' }, elder = { id: 'elder' };
+  let session = { me: owner, version: 7 }, calls = [], displayed, shownAdmin, delayedState;
+  const ctx = vm.createContext({
+    api: async path => {
+      calls.push(path);
+      if (path === 'session') return session;
+      if (path === 'public') return { events: ['public'], version: session.version };
+      if (delayedState) return delayedState();
+      return { ...session, events: ['admin'] };
+    },
+    version: { current: -1 }, epoch: { current: 0 }, syncedAdmin: { current: null }, lastSnap: { current: '' },
+    routeRef: { current: { tab: 'events' } }, setSyncLabel() {}, setSyncMinute() {}, setNeedsSetup() {},
+    setState: data => { displayed = data; }, setMe: me => { shownAdmin = me; }
+  });
+  for (const name of ['sameSnap', 'accept', 'clearAdmin', 'refresh']) {
+    vm.runInContext(html.match(new RegExp('    (?:async )?function ' + name + '\\([^]*?\\n    \\}'))[0], ctx);
+  }
+  await ctx.refresh();
+  assert.deepEqual(calls.splice(0), ['session', 'state?logs=0']);
+  await ctx.refresh();
+  assert.deepEqual(calls.splice(0), ['session']);
+  session = { me: owner, version: 8 };
+  await ctx.refresh();
+  assert.deepEqual(calls.splice(0), ['session', 'state?logs=0']);
+  assert.equal(displayed.version, 8);
+  session = { me: elder, version: 8 };
+  await ctx.refresh();
+  assert.deepEqual(calls.splice(0), ['session', 'state?logs=0']);
+  assert.equal(shownAdmin, elder);
+  session = { me: elder, version: 6 };
+  await ctx.refresh();
+  assert.equal(displayed.version, 6, '同一帳號也能載入已還原的版本');
+
+  let pendingResolve, requestedResolve;
+  const requested = new Promise(resolve => { requestedResolve = resolve; });
+  delayedState = () => new Promise(resolve => {
+    pendingResolve = resolve;
+    requestedResolve();
+  });
+  session = { me: elder, version: 9 };
+  const pending = ctx.refresh();
+  await requested;
+  ctx.epoch.current++;
+  session = { me: null, version: 9 };
+  await ctx.refresh();
+  pendingResolve({ me: elder, version: 9, events: ['private'] });
+  await pending;
+  assert.equal(shownAdmin, null);
+  assert.deepEqual(displayed.events, ['public']);
+});
+
 test('掌門備份提醒跨月份滿七天再顯示，略過當天隔日恢復', () => {
   const ctx = vm.createContext({});
   vm.runInContext(html.match(/  function backupReminderDue\([^]*?\n  \}/)[0], ctx);
@@ -25,7 +77,7 @@ test('日誌完整列出保留的紀錄及多行異動，舊空白紀錄不推�
     if (Array.isArray(node)) return node.flatMap(flatten);
     return node && typeof node === 'object' ? [node, ...flatten(node.children)] : [node];
   }
-  const nodes = flatten(ctx.LogList({ p: {}, rows, q: '' }));
+  const nodes = flatten(ctx.LogList({ audit: { logs: rows }, rows, q: '' }));
   assert.equal(nodes.filter(n => n?.tag === 'tr').length, 251);
   assert.ok(nodes.includes('新增：甲\n移除：乙'));
   assert.ok(nodes.includes('舊紀錄未保存異動細節'));

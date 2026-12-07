@@ -268,6 +268,12 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
   if (!db.prepare('SELECT id FROM club').get()) db.prepare('INSERT INTO club VALUES (1,?)').run(JSON.stringify(initialState));
   const getState = () => normalizeState(JSON.parse(db.prepare('SELECT json FROM club WHERE id=1').get().json));
   const saveState = state => db.prepare('UPDATE club SET json=? WHERE id=1').run(JSON.stringify(state));
+  // 已開啟的舊版後台仍可使用原有回應，新版明確要求不帶日誌。
+  function stateResponse(state, query) {
+    if (query.get('logs') !== '0') return state;
+    const { logs, ...data } = state;
+    return data;
+  }
   const dummyHash = password(randomBytes(24).toString('hex'));
   function throttle(req, name) {
     const time = Date.now();
@@ -522,7 +528,7 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
     res.setHeader('Cache-Control', 'no-store');
     const json = (value, status = 200) => { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(value)); };
     try {
-      const path = new URL(req.url, 'http://localhost').pathname;
+      const { pathname: path, searchParams } = new URL(req.url, 'http://localhost');
       if (!path.startsWith('/api/')) {
         if (!['GET', 'HEAD'].includes(req.method)) reject('不支援的請求', 405);
         // The console is now the single visitor entry point.  The original public
@@ -567,7 +573,7 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
       if (req.method === 'POST' && path === '/api/intent') {
         return json({ error: '公開頁僅供查看，請聯絡長老或管理員更新名單' }, 403);
       }
-      if (req.method === 'GET' && path === '/api/session') return json({ me, needsSetup: !state.admins.length });
+      if (req.method === 'GET' && path === '/api/session') return json({ me, needsSetup: !state.admins.length, version: state.version });
       if (req.method === 'POST' && ['/api/setup', '/api/login'].includes(path)) {
         const name = String(body.account || '').trim().toLowerCase(); throttle(req, name);
         if (path === '/api/setup') {
@@ -610,7 +616,11 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
         return json({ ok: true });
       }
       if (!me) reject('請先登入管理後台', 401);
-      if (req.method === 'GET' && path === '/api/state') return json({ ...state, me });
+      if (req.method === 'GET' && path === '/api/state') return json({ ...stateResponse(state, searchParams), me });
+      if (req.method === 'GET' && path === '/api/logs') {
+        const logs = searchParams.get('limit') === '4' ? state.logs.slice(0, 4) : state.logs;
+        return json({ version: state.version, logs });
+      }
       if (req.method === 'GET' && path === '/api/backup') {
         if (!me.superAdmin) reject('需要掌門權限', 403);
         res.setHeader('Content-Disposition', 'attachment; filename="luoyun-backup.json"');
@@ -622,7 +632,7 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
           state = getState(); const currentMe = session(req, state); if (!currentMe) reject('請重新登入', 401);
           resultId = mutate(state, currentMe, body); saveState(state);
         });
-        return json({ ...state, me: session(req, state), resultId });
+        return json({ ...stateResponse(state, searchParams), me: session(req, state), resultId });
       }
       reject('找不到 API', 404);
     } catch (error) {
