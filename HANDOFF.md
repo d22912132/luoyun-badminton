@@ -1,6 +1,6 @@
 # 落雲宗羽球團：AI 共編交接
 
-更新日期：2026-12-04。
+更新日期：2026-12-07。
 
 請接手「落雲宗羽球團」專案，協助我後續共編。使用繁體中文與台灣常用詞彙回覆，優先做最小、完整且可維護的修改，保留現有仙俠風格。
 
@@ -17,12 +17,14 @@
 
 開始前先閱讀根目錄的 [AGENTS.md](AGENTS.md)、[README.md](README.md)，再核對 Git 狀態。
 
-原位置 C:\Users\A_Xin\Documents\ChatGPT\落雲宗羽球團 已改為指向 E 槽的 Junction。兩個路徑是同一份工作目錄，不能當成兩份獨立專案。
+新聊天、編輯器、其他 AI 與終端機一律直接開啟上述 E 槽目錄。原 C 槽位置目前仍是指向 E 槽的 Junction，僅供舊入口相容；兩者是同一份工作目錄，不能當成兩份獨立專案。歷史遷移報告中的來源路徑與備份路徑保留原值，不是目前的工作路徑。
+
+2026-12-07 核對時，本聊天的工作目錄已是 E 槽，但 Codex 側邊欄已儲存的專案入口仍使用舊 Junction。專案清單工具目前沒有修改既有專案路徑的功能；使用者可在介面改以 E 槽資料夾開啟專案。不要直接改寫 App 內部資料或刪除舊連結來處理側邊欄。
 
 ## 交接基準與專案現況
 
 - 本機分支：codex/complete-app，追蹤 origin/main；GitHub 主線為 main。
-- 本次文件更新前，本機與 GitHub main 同為 fc7825cea97e7c30f6672afb6a3f2a87d4f52be0，工作目錄乾淨。
+- 2026-12-07 已重新 fetch；本次文件更新前，本機與 GitHub main 同為 69122fe375396f6dafe6c9cb77791c73207c90ea，沒有領先或落後的提交。工作目錄另有既有未納入版控的 .claude/ 本機設定，保留且不納入同步提交。
 - b7ec2b5 是視覺改版：語意配色／動效 token、手機底部分頁列、活動頁工具列與段落捷徑、開團表單分區、名冊篩選、靈氣特效分級，以及 WebP 背景（附 JPG 備援）。規格與分階段說明在 [docs/visual-refresh-prompt.md](docs/visual-refresh-prompt.md)，已隨該提交納入版控。
 - 4d5de33 是視覺改版補完：換頁過場、活動頁縮小標題、儀式結束淡出、開團／額滿儀式每台裝置每場只播一次、圖示統一為 14／16／20、載入骨架貼合實際版面，以及已登入裝置載入時預留分頁列位置。
 - fc7825c 把頁首品牌改回「落雲宗羽球團」，英文副標改為「LUOYUN BADMINTON」（見下方既有行為第 1 點）。
@@ -30,6 +32,7 @@
 - 最近一次正式站程式部署對應 fc7825c；Cloudflare 部署 ID 為 d96cbf7d-7770-4d90-870f-c6679245d7d9（前一版為 f5ed213a-9731-4647-b972-9bc7cfeda764，對應 4d5de33）。
 - 部署後核對：正式站管理頁、進場頁及 23 個公開靜態資產與本機提交逐位元相符（public/_headers 為 Cloudflare 設定檔，不對外提供），/health、/api/public、/app-version.json 正常，/sw.js 帶新版本號；正式站頁首實際顯示新名稱與英文副標，無錯誤訊息。Service Worker 註冊在 b7ec2b5 部署時已用瀏覽器確認，之後的提交沒有改動 PWA 程式。
 - 68 項測試與 Cloudflare dry-run 均通過；測試數量可能隨後續開發改變，請回報實際結果。
+- 2026-12-07 再次通過 68 項測試與 Cloudflare dry-run，並唯讀比對正式站管理頁、進場頁、23 個靜態資產及 Service Worker，均符合 E 槽現有程式；/health、/api/public、根目錄轉址及 PWA 版本／禁止快取設定正常。結果存於本機 .codex-qa-data/sync-check-20261207/sync-report.json；本輪未重新驗收手機操作或部署程式。
 - 搬移時完整保留 Git、設定、依賴、本機資料與測試紀錄，並完成 2,479 個檔案校驗與 26 個 SQLite 完整性檢查。
 
 本機資料庫與正式站雲端資料各自獨立；GitHub 不保存正式資料庫。不要為了「同步」而拿本機資料覆蓋正式站。
@@ -80,7 +83,7 @@
 
 基本核對：
 
-    Set-Location 'E:\專案資料夾\落雲宗羽球團'
+    Set-Location -LiteralPath 'E:\專案資料夾\落雲宗羽球團'
     git status --short
     git branch -vv
     git rev-parse HEAD

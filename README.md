@@ -33,6 +33,15 @@
 
 ## 本機啟動
 
+本機共編的專案根目錄統一為 `E:\專案資料夾\落雲宗羽球團`。其他 AI 請直接開啟此資料夾，先閱讀 [AGENTS.md](AGENTS.md) 與 [HANDOFF.md](HANDOFF.md)。程式、測試與部署腳本維持使用專案相對路徑，方便在其他電腦使用。
+
+Windows／PowerShell 先切換至專案目錄，再執行指令：
+
+```powershell
+Set-Location -LiteralPath 'E:\專案資料夾\落雲宗羽球團'
+npm.cmd start
+```
+
 需要 Node.js **22.13 以上**（本機已以 22.20 測試）；沒有伺服器端第三方相依套件，不需 `npm install` 或建置。
 
 ```sh
