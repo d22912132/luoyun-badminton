@@ -5,6 +5,16 @@ import vm from 'node:vm';
 
 const html = readFileSync(new URL('../console.html', import.meta.url), 'utf8');
 
+test('掌門備份提醒跨月份滿七天再顯示，略過當天隔日恢復', () => {
+  const ctx = vm.createContext({});
+  vm.runInContext(html.match(/  function backupReminderDue\([^]*?\n  \}/)[0], ctx);
+  assert.equal(ctx.backupReminderDue({}, '2026-12-01'), true);
+  assert.equal(ctx.backupReminderDue({ lastDownload: '2026-11-25' }, '2026-12-01'), false);
+  assert.equal(ctx.backupReminderDue({ lastDownload: '2026-11-25' }, '2026-12-02'), true);
+  assert.equal(ctx.backupReminderDue({ lastDownload: '2026-11-25', snoozedOn: '2026-12-02' }, '2026-12-02'), false);
+  assert.equal(ctx.backupReminderDue({ lastDownload: '2026-11-25', snoozedOn: '2026-12-02' }, '2026-12-03'), true);
+});
+
 test('日誌完整列出保留的紀錄及多行異動，舊空白紀錄不推測補寫', () => {
   const E = (tag, props, ...children) => ({ tag, props, children });
   const ctx = vm.createContext({ E, D: (cls, ...children) => E('div', { className: cls }, ...children), S: () => null,
@@ -209,24 +219,47 @@ test('門禁日期標籤連結到輸入欄位，選日期與今日按鈕仍更�
 });
 
 test('備份下載建立 JSON 檔並釋放暫存網址，失敗時不產生檔案且可重試', async () => {
-  const clicked = [], messages = [], busy = [], revoked = [];
-  let fail = false;
-  const ctx = vm.createContext({ backingUp: false, Blob,
-    setBackingUp: value => busy.push(value), todayKey: () => '2026-10-15',
+  const clicked = [], messages = [], revoked = [], saved = new Map(), states = [], refs = [];
+  let fail = true, stateCursor = 0, refCursor = 0, mounted = false;
+  const ctx = vm.createContext({ Blob, todayKey: () => '2026-10-15',
+    useState(initial) {
+      const index = stateCursor++;
+      if (index >= states.length) states[index] = initial;
+      return [states[index], value => { states[index] = value; }];
+    },
+    useRef(value) { const index = refCursor++; return refs[index] ??= { current: value }; },
+    useEffect(run) { if (!mounted) { mounted = true; run(); } },
+    window: { addEventListener() {} },
+    localStorage: { getItem: key => saved.get(key) ?? null, setItem: (key, record) => saved.set(key, record) },
     URL: { createObjectURL: blob => { assert.equal(blob.type, 'application/json'); return 'blob:backup'; }, revokeObjectURL: url => revoked.push(url) },
     document: { createElement: () => ({ click() { clicked.push({ href: this.href, name: this.download }); }, remove() {} }), body: { appendChild() {} } },
-    setTimeout: fn => fn(), p: { api: async () => { if (fail) throw new Error('需要掌門權限'); return { format: 'luoyun-data-v1', events: [] }; },
-      flash: (message, type) => messages.push({ message, type }) }
+    setTimeout: fn => fn()
   });
-  vm.runInContext(html.match(/    async function downloadBackup\([^]*?\n    \}/)[0], ctx);
-  await ctx.downloadBackup();
+  vm.runInContext(html.slice(html.indexOf('  function backupReminderDue('), html.indexOf('  function BackupReminder(')), ctx);
+  const render = () => {
+    stateCursor = 0; refCursor = 0;
+    return ctx.useBackupReminder('owner-id', async route => {
+      assert.equal(route, 'backup');
+      if (fail) throw new Error('需要掌門權限');
+      return { format: 'luoyun-data-v1', events: [] };
+    }, (message, type) => messages.push({ message, type }));
+  };
+  render();
+  await render().download();
+  assert.deepEqual(messages[0], { message: '需要掌門權限', type: 'bad' });
+  assert.equal(clicked.length, 0);
+  assert.equal(saved.size, 0);
+  assert.equal(render().due, true);
+
+  fail = false;
+  await render().download();
   assert.deepEqual(clicked, [{ href: 'blob:backup', name: 'luoyun-backup-2026-10-15.json' }]);
   assert.deepEqual(revoked, ['blob:backup']);
-  assert.equal(messages[0].type, 'ok');
-  fail = true; await ctx.downloadBackup();
-  assert.equal(clicked.length, 1);
-  assert.deepEqual(messages[1], { message: '需要掌門權限', type: 'bad' });
-  assert.deepEqual(busy, [true, false, true, false]);
+  assert.equal(messages[1].type, 'ok');
+  assert.equal(render().due, false);
+  assert.equal(render().lastDownload, '2026-10-15');
+  assert.deepEqual([...saved.values()].map(JSON.parse), [{ lastDownload: '2026-10-15' }]);
+  assert.equal(render().backingUp, false);
 });
 
 test('門禁線性同餘公式命中全部 14 組歷史樣本，並支援 Base64 解析與偏移校正', () => {

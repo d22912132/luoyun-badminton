@@ -2953,6 +2953,7 @@
       finally { lock.current = false; setBusy(false); }
     }
     function needAdmin() { if (isAdmin) return true; setModal({ type: 'login' }); return false; }
+    var backup = useBackupReminder(isSuper ? me.id : '', api, flash);
     useEffect(function () {
       if (!ready) return;
       try { if (me) localStorage.setItem('luoyun-signed-in', '1'); else localStorage.removeItem('luoyun-signed-in'); } catch (e) {}
@@ -2972,7 +2973,7 @@
       updateLineup: updateLineup, callLineup: callLineup, setRiteMounted: setRiteMounted, replayRite: replayRite,
       saveAdmin: saveAdmin, removeAdmin: removeAdmin, changePin: changePin, changeHonorific: changeHonorific,
       saveVenue: saveVenue, removeVenue: removeVenue, approveIntent: approveIntent, rejectIntent: rejectIntent,
-      login: login, logout: logout, loadLogs: loadLogs,
+      login: login, logout: logout, loadLogs: loadLogs, backup: backup,
       setTab: setTab, setOpenEventId: setOpenEventId, theme: theme, toggleTheme: toggleTheme,
       navigate: navigate, eventList: route.list, unsavedRef: unsavedRef, requestDiscard: requestDiscard,
       playTabRitual: playTabRitual, fxLevel: fxLevel, setFxLevel: setFxLevel
@@ -3016,6 +3017,7 @@
       E(TopBar, Object.assign({ tab: tab, openEvent: openEvent, navPending: !ready && signedHint }, ctx)),
       E('main', { className: 'site-main mx-auto w-full max-w-5xl px-4 pt-11 sm:px-6' },
         error && !modal ? E('p', { role: 'alert', className: 'mb-5 rounded-2xl inlay p-4 ' + CIN }, error) : null,
+        backup.due ? E(BackupReminder, { backup: backup }) : null,
         E('div', { key: (openEvent ? 'event-' + openEvent.id : tab) + '-' + (me ? 'in' : 'out'), className: 'scroll-unfurl' }, body)),
       toasts.length ? D('toast-stack', { 'aria-live': 'polite' }, toasts.map(function(toast){return D('glass seal-toast' + (toast.leaving ? ' is-leaving' : '') + ' flex items-center gap-3 rounded-2xl px-4 py-3.5 text-sm ' + (toast.kind === 'bad' ? CIN : T1), {key:toast.id}, E(Icon,{name:toast.kind === 'bad' ? 'TriangleAlert' : 'CircleCheck',size:16,className:toast.kind === 'bad' ? CIN : JADE}), E('span',{className:'flex-1',role:'status'},toast.msg));})) : null,
       modal ? E('div', null, E(Modals, Object.assign({ modal: modal, close: function () { if (!lock.current) setModal(null); } }, ctx)),
@@ -6056,22 +6058,81 @@
   }
 
   /* ---------------- admin page ---------------- */
+  function backupReminderDue(record, day) {
+    var age = (Date.parse(day) - Date.parse(record.lastDownload)) / 86400000;
+    return record.snoozedOn !== day && !(age >= 0 && age < 7);
+  }
+
+  function useBackupReminder(adminId, api, flash) {
+    var key = adminId ? 'luoyun-backup-reminder-v1:' + adminId : '';
+    var activeKey = useRef(key); activeKey.current = key;
+    var saved = useState(null), status = saved[0], setStatus = saved[1];
+    var busy = useState(false), backingUp = busy[0], setBackingUp = busy[1];
+    var downloadLock = useRef(false);
+    useEffect(function () {
+      if (!key) { setStatus(null); return; }
+      function read() {
+        var record;
+        try { record = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+        setStatus({ key: key, record: record || {} });
+      }
+      function onStorage(ev) { if (ev.key === key || ev.key === null) read(); }
+      read();
+      window.addEventListener('storage', onStorage);
+      return function () { window.removeEventListener('storage', onStorage); };
+    }, [key]);
+    var record = status && status.key === key ? status.record : null;
+    function save(record) {
+      setStatus({ key: key, record: record });
+      try { localStorage.setItem(key, JSON.stringify(record)); } catch (e) {}
+    }
+    function snooze() {
+      if (!key || !record) return;
+      save(Object.assign({}, record, { snoozedOn: todayKey() }));
+      flash('今天先略過備份提醒', 'ok');
+    }
+    async function download() {
+      if (!key || downloadLock.current) return;
+      downloadLock.current = true; setBackingUp(true);
+      try {
+        var data = await api('backup');
+        if (activeKey.current !== key) return;
+        var day = todayKey();
+        var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        var url = URL.createObjectURL(blob), link = document.createElement('a');
+        try {
+          link.href = url; link.download = 'luoyun-backup-' + day + '.json';
+          document.body.appendChild(link); link.click();
+        } finally {
+          link.remove();
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        }
+        save({ lastDownload: day });
+        flash('已送出備份下載，請確認檔案已儲存', 'ok');
+      } catch (err) {
+        if (activeKey.current === key) flash(err.message || '備份下載失敗，請重新登入後再試', 'bad');
+      } finally { downloadLock.current = false; setBackingUp(false); }
+    }
+    return { due: !!record && backupReminderDue(record, todayKey()), lastDownload: record && record.lastDownload,
+      backingUp: backingUp, download: download, snooze: snooze };
+  }
+
+  function BackupReminder(p) {
+    var backup = p.backup;
+    return E('section', { 'aria-label': '掌門備份提醒', className: 'mb-5 rounded-2xl inlay p-4' },
+      E('h2', { className: 'flex items-center gap-2 type-body font-semibold ' + T1 },
+        E(Icon, { name: 'Download', size: 16 }), '掌門備份提醒'),
+      E('p', { className: 'mt-1 type-meta leading-relaxed ' + T2 }, backup.lastDownload
+        ? '本裝置上次下載：' + backup.lastDownload + '。建議每週備份一次。'
+        : '本裝置尚無下載紀錄。建議每週備份一次。'),
+      D('mt-2 flex flex-wrap items-center gap-2',
+        E(Btn, { variant: 'soft', className: 'tap-44', disabled: backup.backingUp, onClick: backup.download }, backup.backingUp ? '準備備份中…' : '下載備份'),
+        E(Btn, { variant: 'ghost', className: 'tap-44', disabled: backup.backingUp, onClick: backup.snooze }, '今天先略過')));
+  }
+
   function AdminPage(p) {
     var a = useState('admins'), sub = a[0], setSub = a[1];
     var b = useState(''), q = b[0], setQ = b[1];
-    var backing = useState(false), backingUp = backing[0], setBackingUp = backing[1];
-    async function downloadBackup() {
-      if (backingUp) return;
-      setBackingUp(true);
-      try {
-        var data = await p.api('backup'), blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-        var url = URL.createObjectURL(blob), link = document.createElement('a');
-        link.href = url; link.download = 'luoyun-backup-' + todayKey() + '.json'; document.body.appendChild(link); link.click(); link.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-        p.flash('資料備份已下載；不含密碼與登入憑證', 'ok');
-      } catch (err) { p.flash(err.message || '備份下載失敗，請重新登入後再試', 'bad'); }
-      finally { setBackingUp(false); }
-    }
 
     useEffect(function () { if (sub === 'logs') p.loadLogs(); }, [sub]);
 
@@ -6096,7 +6157,7 @@
 
     return D('',
       E(PageHead, { eyebrow: '掌門殿', title: '宗門執事', sub: '長老名冊、口令與全宗操作日誌',
-        action: p.isSuper ? E(Btn, { icon: 'Download', disabled: backingUp, onClick: downloadBackup }, backingUp ? '準備備份中…' : '下載資料備份') : null }),
+        action: p.isSuper ? E(Btn, { icon: 'Download', disabled: p.backup.backingUp, onClick: p.backup.download }, p.backup.backingUp ? '準備備份中…' : '下載資料備份') : null }),
       D('flex gap-1',
         [['admins', '長老名冊', 'Users'], ['logs', '宗門日誌', 'ScrollText']].map(function (t) {
           var on = sub === t[0];

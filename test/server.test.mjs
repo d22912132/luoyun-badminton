@@ -346,8 +346,15 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal(state.admins.find(a => a.id === ownerId).title, '落雲宗掌門');
     assert.equal(state.admins.find(a => a.id === ownerId).mood, '坐鎮山門');
     await act('changePin', { id: elderId, pin: 'Changed-982!', currentPassword: 'wrong' }, elderCookie, 403);
+    assert.equal((await request('/api/backup', undefined, '')).status, 401);
     assert.equal((await request('/api/backup', undefined, elderCookie)).status, 403);
     const backup = await request('/api/backup'); assert.equal(backup.status, 200);
+    assert.equal(backup.body.format, 'luoyun-data-v1');
+    assert.ok(Number.isFinite(Date.parse(backup.body.exportedAt)));
+    assert.deepEqual(backup.body.events, state.events);
+    assert.deepEqual(backup.body.members, state.members);
+    assert.deepEqual(backup.body.logs, state.logs);
+    assert.equal((await request('/api/state')).body.version, backup.body.version);
     assert.equal(backup.body.admins.some(function (admin) {
       return Object.hasOwn(admin, 'hash') || Object.hasOwn(admin, 'pin') || Object.values(admin).includes('1357');
     }), false);

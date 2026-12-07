@@ -24,11 +24,12 @@
 ## 交接基準與專案現況
 
 - 本機分支：codex/complete-app，追蹤 origin/main；GitHub 主線為 main。
-- 本次修正前，本機與 GitHub main 同為 5f0554cb3d6ca68da9a8f16af7f6139aefc3cc06，沒有領先或落後的提交。既有的 .claude/ 設定只保存在本機。
+- 備份提醒開發前，本機與 GitHub main 同為 faa14939737b8c6bc0935a7ceca2e5574496aa0c，沒有領先或落後的提交。既有的 .claude/ 設定只保存在本機。
 - b7ec2b5 是視覺改版：語意配色／動效 token、手機底部分頁列、活動頁工具列與段落捷徑、開團表單分區、名冊篩選、靈氣特效分級，以及 WebP 背景（附 JPG 備援）。規格與分階段說明在 [docs/visual-refresh-prompt.md](docs/visual-refresh-prompt.md)，已隨該提交納入版控。
 - 4d5de33 是視覺改版補完：換頁過場、活動頁縮小標題、儀式結束淡出、開團／額滿儀式每台裝置每場只播一次、圖示統一為 14／16／20、載入骨架貼合實際版面，以及已登入裝置載入時預留分頁列位置。
 - fc7825c 把頁首品牌改回「落雲宗羽球團」，英文副標改為「LUOYUN BADMINTON」（見下方既有行為第 1 點）。
-- 最近一次正式站更新加入 30 天保持登入選項與系統密碼管理員自動填寫，Cloudflare 版本 ID 為 8e71a108-efa3-4e4f-af53-cad24190bf72，對應 c1a0116。70 項測試與 Cloudflare dry-run 通過。隔離瀏覽器驗證長老登入、重新整理與登出，並檢查深淺色的 320／375／390px 直向與 844×390 橫向。正式站登入頁與 Service Worker 符合本機，公開資料與發布前相同。
+- 最近一次正式站更新加入掌門備份提醒，Cloudflare 版本 ID 為 ec16ea70-42a7-4a8d-8016-96a38e9d8465。71 項測試與 Cloudflare dry-run 通過。隔離瀏覽器驗證掌門提醒、略過今日、實際下載 JSON 和長老權限，並檢查深淺色的 320／375／390px 直向與 844×390 橫向。部署後確認管理頁與 Service Worker 符合本機、正式站公開資料與發布前相同，且訪客無法取得備份。
+- 30 天保持登入與密碼管理員自動填寫對應 c1a0116，Cloudflare 版本 ID 為 8e71a108-efa3-4e4f-af53-cad24190bf72。當時 70 項測試、Cloudflare dry-run 及手機尺寸的登入、重新整理與登出均通過。
 - 正式站手機 PWA 已由使用者實測。勾選保持登入後，關閉 PWA 再開啟仍維持登入。登出後重開登入視窗，手機可自動填寫已儲存的帳號與密碼。
 - 上一版正式站停用休息名單寫入，Cloudflare 版本 ID 為 f460dc36-cf80-4016-9306-73fe9d757e25，對應 5f0554c。當時部署後確認舊入口回傳 403、公開資料保留，健康檢查、管理頁及 PWA 版本正常。
 - 2026-12-07 再次通過 68 項測試與 Cloudflare dry-run，並唯讀比對正式站管理頁、進場頁、23 個靜態資產及 Service Worker，均符合 E 槽現有程式；/health、/api/public、根目錄轉址及 PWA 版本／禁止快取設定正常。結果存於本機 .codex-qa-data/sync-check-20261207/sync-report.json；本輪未重新驗收手機操作或部署程式。
@@ -146,6 +147,20 @@
 - 實際複驗本次變更涉及的手機操作。
 - Git 提交 SHA 與 Cloudflare 部署 ID 是不同識別，不要混用。
 
+## Cloudflare 還原流程
+
+日常備份由掌門在網站下載 JSON。掌門登入後，這個瀏覽器或 PWA 沒有下載紀錄，或距最後一次下載已滿 7 個台灣日曆日，就會顯示備份提醒。「今天先略過」只延到下一個台灣日曆日。兩個下載入口共用同一份提醒紀錄，紀錄依掌門帳號與瀏覽器保存。瀏覽器收到下載請求後會更新紀錄，請掌門確認檔案已儲存到只有授權人員可讀取的位置。
+
+正式站是 SQLite Durable Object。JSON 供查閱與資料轉移，缺少密碼雜湊及登入憑證。本專案目前沒有 JSON 一鍵還原功能。需要整個資料庫回復時，使用 [Cloudflare Durable Object PITR](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api)，可回復到前 30 天內的時間點。PITR 須在實際部署的 Durable Object 內進行，本機 Wrangler 開發環境不支援。程式版本回滾與資料還原是分開的操作。
+
+1. **確認目標並暫停正式寫入。** 由 Cloudflare 管理者核對 Worker `luoyun-badminton`、`CLUB` 綁定、`Club` 類別及 `idFromName('luoyun')`。不變更綁定或建立同名替代物件。記下事故時間、時區、要回復的時間與目前 Worker 版本。保留事故後需要補登的異動；若仍可登入，先下載當下的 JSON。維護期間暫停名單、管理資料及登入相關寫入。
+2. **準備受限維護操作。** 目前正式站沒有還原介面。需要還原時，先在獨立的雲端測試 Worker／SQLite 物件演練下列步驟，再由授權管理者在同一個正式 `Club` 物件內執行經審核的臨時維護操作。還原操作應只對授權管理者開放，結束後移除；維護憑證交由 Cloudflare Secret 管理。
+3. **定位並保留書籤。** 在正式物件內用 `await ctx.storage.getCurrentBookmark()` 取得目前書籤，再用 `await ctx.storage.getBookmarkForTime(targetTime)` 找到目標書籤。`targetTime` 是以已核對的 UTC 時間建立的 `Date` 或 Unix 毫秒時間戳。將目前及目標書籤存於物件外的私有維護紀錄，核對時間與物件識別後才開始還原。
+4. **套用還原。** 對確認的目標執行 `await ctx.storage.onNextSessionRestoreBookmark(目標書籤)`，將回傳的撤銷書籤另存於物件外，再依 [Cloudflare 指引](https://developers.cloudflare.com/durable-objects/api/state/#abort) 以 `ctx.abort()` 重啟該物件。回復會將整個 SQLite 資料庫帶回同一時間點，包括帳號、密碼資料、登入憑證與異動紀錄。若需要撤銷，保持維護狀態，使用回傳的撤銷書籤重做還原與重啟。
+5. **復查後恢復服務。** 先核對名冊、場次、活動名單、日誌與掌門帳號。檢查事故前後的權限與密碼變更，撤銷還原帶回的舊登入憑證，再讓管理者重新登入與重新整理頁面。完成唯讀驗證、移除臨時維護操作後恢復寫入，最後按紀錄補登必要的後續異動。
+
+若超過 PITR 保留期，先保留現有正式資料，再用獨立環境檢視歷史 JSON，評估人工補回範圍。不要用本機 SQLite 或未審核的 JSON 直接覆蓋正式資料。
+
 ## 已知待確認事項
 
 驗收瀏覽器曾偶發：
@@ -171,10 +186,9 @@
 2. React、lucide、three.js、GSAP 改由自己的網站提供（目前從 cdnjs、jsDelivr 載入，沒有完整性檢查）。
 3. 後台每 5 秒抓完整 /api/state（正式站約 71KB，日誌約佔一半）；改成版本沒變就不重抓，日誌另外載入。
 4. 弟子名冊加「複製名冊／匯出 CSV」。
-5. 定期備份提醒或自動備份，並寫清楚雲端還原步驟。
-6. console.html 目前 no-store，每次開都重新下載；可改為有新版才下載。
-7. 移除公開的 public/demo-tabs.html 與根目錄兩張 9 月 QR 圖。
-8. wrangler 從 4.130 升級。
+5. console.html 目前 no-store，每次開都重新下載；可改為有新版才下載。
+6. 移除公開的 public/demo-tabs.html 與根目錄兩張 9 月 QR 圖。
+7. wrangler 從 4.130 升級。
 
 使用者決定不做：場邊排位工具第 5 階段（語音唸名、場數 +1／−1、場上比分、隊伍與標籤），以及預先加入 2028 年行事曆。不要主動提出，除非使用者再要求。
 
