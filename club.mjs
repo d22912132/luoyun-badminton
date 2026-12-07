@@ -284,12 +284,14 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
     const row = db.prepare('SELECT adminId FROM sessions WHERE token=? AND expires>?').get(digest(token), Date.now());
     return state.admins.find(a => a.id === row?.adminId) || null;
   }
-  function cookie(res, id, req) {
-    db.prepare('DELETE FROM sessions WHERE expires<=?').run(Date.now());
+  function cookie(res, id, req, rememberDevice = false) {
+    const time = Date.now();
+    const maxAge = rememberDevice ? 30 * 24 * 3600 : 12 * 3600;
+    db.prepare('DELETE FROM sessions WHERE expires<=?').run(time);
     const token = randomBytes(32).toString('hex');
-    db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(digest(token), id, Date.now() + 12 * 3600 * 1000);
+    db.prepare('INSERT INTO sessions VALUES (?,?,?)').run(digest(token), id, time + maxAge * 1000);
     const isHttps = secureCookies || origin.startsWith('https:') || req?.headers?.['x-forwarded-proto'] === 'https' || req?.socket?.encrypted;
-    res.setHeader('Set-Cookie', `bd_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200${isHttps ? '; Secure' : ''}`);
+    res.setHeader('Set-Cookie', `bd_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${isHttps ? '; Secure' : ''}`);
   }
   function audit(state, me, act, target = '', detail = '') {
     state.logs.unshift({ t: now(), who: me.account, name: me.name, act, target, detail });
@@ -596,7 +598,9 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
         const hash = ad && db.prepare('SELECT hash FROM passwords WHERE id=?').get(ad.id)?.hash;
         const valid = verify(body.pin, hash || dummyHash);
         if (!ad || !valid) reject('帳號或密碼不正確', 401);
-        db.prepare('DELETE FROM attempts WHERE key=?').run('account:' + name); cookie(res, ad.id, req); return json({ me: ad });
+        db.prepare('DELETE FROM attempts WHERE key=?').run('account:' + name);
+        cookie(res, ad.id, req, body.rememberDevice === true);
+        return json({ me: ad });
       }
       if (req.method === 'POST' && path === '/api/logout') {
         const token = (req.headers.cookie || '').match(/bd_session=([a-f0-9]{64})/)?.[1];

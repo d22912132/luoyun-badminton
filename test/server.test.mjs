@@ -91,8 +91,9 @@ test('shared club: authentication, permissions, persistence, validation and conf
   await t.test('first setup requires a secret and secure password; no second setup', async () => {
     assert.equal((await request('/api/setup', { ...owner, token: 'wrong' })).status, 403);
     assert.equal((await request('/api/setup', { ...owner, pin: '123' })).status, 400);
-    const res = await request('/api/setup', owner);
+    const res = await request('/api/setup', { ...owner, rememberDevice: true });
     assert.equal(res.status, 200); assert.match(res.cookie, /HttpOnly; SameSite=Strict/);
+    assert.match(res.cookie, /Max-Age=43200(?:;|$)/);
     ownerCookie = res.cookie.split(';')[0];
     state = (await request('/api/state')).body;
     assert.equal(state.admins.length, 1);
@@ -329,6 +330,8 @@ test('shared club: authentication, permissions, persistence, validation and conf
   await t.test('elder permissions enforced on server, including own password verification', async () => {
     elderId = (await act('saveAdmin', { row: { account: 'elder', name: '測試長老', pin: '1357', superAdmin: false } })).body.resultId;
     const login = await request('/api/login', { account: 'elder', pin: '1357' }, '');
+    assert.equal(login.status, 200);
+    assert.match(login.cookie, /Max-Age=43200(?:;|$)/);
     elderCookie = login.cookie.split(';')[0];
     await act('saveAdmin', { row: { account: 'hacker', name: 'H', pin: 'password1', superAdmin: true } }, elderCookie, 403);
     await act('changeHonorific', { id: elderId, row: { title: '羽球護法' } }, elderCookie);
@@ -383,9 +386,35 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal((await request('/api/state')).status, 200);
     const login = await request('/api/login', owner, ''); assert.equal(login.status, 200);
   });
+  await t.test('保持登入須明確勾選，伺服器依期限及登出撤銷登入', async t => {
+    const credentials = { account: 'elder', pin: '1357' };
+    const regular = await request('/api/login', { ...credentials, rememberDevice: 'true' }, '');
+    assert.equal(regular.status, 200);
+    assert.match(regular.cookie, /Max-Age=43200(?:;|$)/);
+    const remembered = await request('/api/login', { ...credentials, rememberDevice: true }, '');
+    assert.equal(remembered.status, 200);
+    assert.match(remembered.cookie, /HttpOnly; SameSite=Strict; Path=\/; Max-Age=2592000(?:;|$)/);
+    const deviceCookie = remembered.cookie.split(';')[0];
+    const issuedAt = Date.now();
+    const clock = t.mock.method(Date, 'now', () => issuedAt + 13 * 3600 * 1000);
+    try {
+      assert.equal((await request('/api/state', undefined, regular.cookie.split(';')[0])).status, 401);
+      assert.equal((await request('/api/session', undefined, deviceCookie)).body.me.account, 'elder');
+      clock.mock.mockImplementation(() => issuedAt + 30 * 24 * 3600 * 1000);
+      assert.equal((await request('/api/state', undefined, deviceCookie)).status, 401);
+    } finally { clock.mock.restore(); }
+
+    const logout = await request('/api/logout', {}, deviceCookie);
+    assert.equal(logout.status, 200);
+    assert.match(logout.cookie, /Max-Age=0(?:;|$)/);
+    assert.equal((await request('/api/state', undefined, deviceCookie)).status, 401);
+  });
   await t.test('password change revokes existing sessions and old password', async () => {
+    const remembered = await request('/api/login', { account: 'elder', pin: '1357', rememberDevice: true }, '');
+    assert.equal(remembered.status, 200);
     await act('changePin', { id: elderId, pin: 'Changed-982!', currentPassword: '1357' }, elderCookie);
     assert.equal((await request('/api/state', undefined, elderCookie)).status, 401);
+    assert.equal((await request('/api/state', undefined, remembered.cookie.split(';')[0])).status, 401);
     assert.equal((await request('/api/login', { account: 'elder', pin: 'Elder-test-982!' }, '')).status, 401);
     assert.equal((await request('/api/login', { account: 'elder', pin: 'Changed-982!' }, '')).status, 200);
   });

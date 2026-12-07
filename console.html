@@ -2099,7 +2099,7 @@
   function Btn(p) {
     var busy = React.useContext(BusyContext);
     return E('button', {
-      type: 'button', onClick: p.onClick, disabled: p.disabled || busy, title: p.title, 'aria-label': p.ariaLabel, 'data-spy': p.spy,
+      type: p.type || 'button', form: p.form, onClick: p.onClick, disabled: p.disabled || busy, title: p.title, 'aria-label': p.ariaLabel, 'data-spy': p.spy,
       className: 'group/btn ' + BTN + ' ' + BTN_SIZE[p.size || 'md'] + ' ' + BTN_VAR[p.variant || 'outline'] + ' ' + (p.className || '')
     },
       p.icon ? E(Icon, { name: p.icon, size: p.size === 'xs' || p.size === 'sm' ? 14 : 16, stroke: 1.5 }) : null,
@@ -2932,11 +2932,11 @@
     function removeVenue(row) { return action('removeVenue', { id: row.id }); }
     function approveIntent(row) { return action('approveIntent', { id: row.id }); }
     function rejectIntent(row) { return action('rejectIntent', { id: row.id }); }
-    async function login(account, pin, name, token) {
+    async function login(credentials) {
       if (lock.current) return false;
       lock.current = true; epoch.current++; setBusy(true); setError('');
       try {
-        await api(needsSetup ? 'setup' : 'login', { account: account, pin: pin, name: name, token: token });
+        await api(needsSetup ? 'setup' : 'login', credentials);
         await refresh();
         /* 入殿劍陣：完整特效時每台裝置每天自動播一次 */
         var enterFx = '';
@@ -6486,35 +6486,49 @@
   }
 
   function LoginModal(p) {
-    var a = useState(''), acc = a[0], setAcc = a[1];
-    var b = useState(''), pin = b[0], setPin = b[1];
-    var ref = useRef(null);
-    useEffect(function () { if (ref.current) ref.current.focus(); }, []);
-    var n = useState(''), name = n[0], setName = n[1];
-    var t = useState(''), token = t[0], setToken = t[1];
-    var sh = useState(0), shake = sh[0], setShake = sh[1];
-    async function go() { if (await p.login(acc, pin, name, token)) p.close(); else setShake(function (x) { return x + 1; }); }
+    var formId = React.useId();
+    var sh = useState(false), shake = sh[0], setShake = sh[1];
+    async function go(ev) {
+      ev.preventDefault();
+      if (p.busy) return;
+      var fields = new FormData(ev.currentTarget);
+      var credentials = { account: fields.get('account'), pin: fields.get('password') };
+      if (p.needsSetup) {
+        credentials.name = fields.get('name');
+        credentials.token = fields.get('token');
+      } else {
+        credentials.rememberDevice = fields.has('rememberDevice');
+      }
+      if (await p.login(credentials)) p.close();
+      else setShake(true);
+    }
     return E(Modal, {
       title: p.needsSetup ? '建立掌門帳號' : '入殿', sub: '異動皆記於你名下', onClose: p.close,
+      initialSelector: 'input[name="account"]',
       footer: [
         E(Btn, { key: 'c', variant: 'ghost', onClick: p.close }, '取消'),
-        E(Btn, { key: 'o', variant: 'primary', icon: 'LogIn', onClick: go, disabled: !acc.trim() || !pin || (p.needsSetup && (!name.trim() || !token.trim() || !validPassword(pin))) }, '入殿')
+        E(Btn, { key: 'o', type: 'submit', form: formId, variant: 'primary', icon: 'LogIn' }, '入殿')
       ]
     },
-      E('form', { key: shake, className: 'flex flex-col gap-5 ' + (shake ? 'login-shake' : ''), onSubmit: function (ev) { ev.preventDefault(); go(); } },
-        p.needsSetup ? E(Field, { label: '初始化金鑰（部署時產生，僅需使用一次）' }, E('input', { type: 'password', value: token, onChange: function (ev) { setToken(ev.target.value); }, className: INPUT, autoComplete: 'off' })) : null,
-        p.needsSetup ? E(Field, { label: '掌門名號' }, E('input', { value: name, onChange: function (ev) { setName(ev.target.value); }, placeholder: '你在弟子名冊上的名號', className: INPUT })) : null,
+      E('form', { id: formId, method: 'post', className: 'flex flex-col gap-5 ' + (shake ? 'login-shake' : ''), onSubmit: go,
+        onAnimationEnd: function (ev) { if (ev.target === ev.currentTarget) setShake(false); } },
+        p.needsSetup ? E(Field, { label: '初始化金鑰（部署時產生，僅需使用一次）' }, E('input', { type: 'password', name: 'token', required: true, className: INPUT, autoComplete: 'off' })) : null,
+        p.needsSetup ? E(Field, { label: '掌門名號' }, E('input', { name: 'name', required: true, placeholder: '你在弟子名冊上的名號', className: INPUT })) : null,
         E(Field, { label: '長老身分' },
           E('input', {
-            ref: ref, value: acc, onChange: function (ev) { setAcc(ev.target.value); },
+            name: 'account', required: true, autoCapitalize: 'none', spellCheck: false,
             placeholder: '英文字母、數字或 . _ -', autoComplete: 'username', className: INPUT
           })),
         E(Field, { label: '密碼' },
           E('input', {
-            value: pin, onChange: function (ev) { setPin(ev.target.value); },
-            type: 'password', placeholder: '4–8 位數 PIN 或至少 8 個字元', autoComplete: p.needsSetup ? 'new-password' : 'current-password', className: INPUT
+            name: 'password', required: true, type: 'password', maxLength: 128,
+            placeholder: '4–8 位數 PIN 或至少 8 個字元', autoComplete: p.needsSetup ? 'new-password' : 'current-password', className: INPUT
           })),
-        E('button', { type: 'submit', className: 'hidden' })),
+        p.needsSetup ? null : E('label', {
+          className: 'flex cursor-pointer items-center gap-3 text-sm leading-relaxed ' + T1, style: { minHeight: 44 }
+        }, E('input', {
+          type: 'checkbox', name: 'rememberDevice', className: 'shrink-0', style: { width: 18, height: 18, accentColor: 'var(--jade-300)' }
+        }), '在此裝置保持登入 30 天')),
       D('mt-5 flex items-start gap-3 rounded-2xl inlay px-4 py-3.5 text-[12.5px] leading-relaxed ' + T2,
         E(Icon, { name: 'Info', size: 14, className: 'mt-0.5 ' + T3 }),
         S('', '沒有身分請找掌門在「掌門殿 → 長老名冊」幫你冊封一組。')));
