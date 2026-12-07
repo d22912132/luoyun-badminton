@@ -1,0 +1,2 @@
+# Keep vendored distributions byte-for-byte identical to their upstream files.
+public/vendor/* -text

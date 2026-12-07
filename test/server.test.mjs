@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -87,6 +88,31 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal(swordQr.status, 200);
     assert.equal(swordQr.headers.get('content-type'), 'text/javascript; charset=utf-8');
     assert.ok((await swordQr.text()).includes('root.SwordQR'), '飛劍劍陣模組要能載入');
+  });
+  await t.test('正式管理頁按順序載入已校驗的本站 React 套件', async () => {
+    const packages = [
+      ['/vendor/react-18.3.1.production.min.js', 'd949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd'],
+      ['/vendor/react-dom-18.3.1.production.min.js', '35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d']
+    ];
+    const html = await (await fetch(base + '/console.html')).text();
+    const scripts = [...html.matchAll(/<script\s+src="([^"]*react(?:-dom)?(?:-[\d.]+)?\.production\.min\.js)"/g)].map(match => match[1]);
+    assert.deepEqual(scripts, packages.map(([path]) => path));
+    for (const [path, digest] of packages) {
+      const response = await fetch(base + path);
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get('content-type'), /javascript/);
+      assert.match(response.headers.get('cache-control'), /immutable/);
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+      const bytes = Buffer.from(await response.arrayBuffer());
+      assert.equal(createHash('sha256').update(bytes).digest('hex'), digest);
+      const head = await fetch(base + path, { method: 'HEAD' });
+      assert.equal(head.status, 200);
+      assert.equal(Number(head.headers.get('content-length')), bytes.length);
+      assert.equal(await head.text(), '');
+    }
+    const license = await fetch(base + '/vendor/react-18.3.1.MIT.txt');
+    assert.equal(license.status, 200);
+    assert.match(await license.text(), /MIT License/);
   });
   await t.test('first setup requires a secret and secure password; no second setup', async () => {
     assert.equal((await request('/api/setup', { ...owner, token: 'wrong' })).status, 403);

@@ -49,6 +49,11 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
     ['/favicon.svg', 'image/svg+xml'], ['/icons/apple-touch-icon.png', 'image/png'],
     ['/icons/app-192.png', 'image/png'], ['/icons/app-512.png', 'image/png'], ['/icons/app-maskable-512.png', 'image/png']
   ]);
+  const vendorAssets = new Map([
+    ['/vendor/react-18.3.1.production.min.js', 'text/javascript; charset=utf-8'],
+    ['/vendor/react-dom-18.3.1.production.min.js', 'text/javascript; charset=utf-8'],
+    ['/vendor/react-18.3.1.MIT.txt', 'text/plain; charset=utf-8']
+  ]);
   const server = http.createServer(async (req, res) => {
     req.setEncoding('utf8');
     const url = new URL(req.url, 'http://localhost');
@@ -58,10 +63,13 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
       res.writeHead(pwa.status, Object.fromEntries(pwa.headers));
       return res.end(Buffer.from(await pwa.arrayBuffer()));
     }
-    if (pwaAssets.has(url.pathname)) {
+    const vendorType = vendorAssets.get(url.pathname);
+    const assetType = vendorType || pwaAssets.get(url.pathname);
+    if (assetType) {
       if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
       const content = readFileSync(resolve(root, 'public' + url.pathname));
-      res.writeHead(200, { 'Content-Type': pwaAssets.get(url.pathname), 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
+      res.writeHead(200, { 'Content-Type': assetType, 'Content-Length': content.length, 'X-Content-Type-Options': 'nosniff',
+        'Cache-Control': vendorType ? 'public, max-age=31536000, immutable' : 'no-cache' });
       return res.end(req.method === 'HEAD' ? undefined : content);
     }
     if (url.pathname === '/tailwind.css' && tailwindCss) {
