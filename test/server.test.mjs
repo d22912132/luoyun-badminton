@@ -114,25 +114,12 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal(swordQr.headers.get('content-type'), 'text/javascript; charset=utf-8');
     assert.ok((await swordQr.text()).includes('root.SwordQR'), '飛劍劍陣模組要能載入');
   });
-  await t.test('展示頁從本站載入預先編譯的 Tailwind 與 Lucide', async () => {
-    const demo = await fetch(base + '/demo-tabs.html');
-    assert.equal(demo.status, 200);
-    const html = await demo.text();
-    assert.match(html, /<link rel="stylesheet" href="\/demo-tailwind\.css">/);
-    assert.match(html, /<script src="\/vendor\/lucide-1\.41\.0\.min\.js"><\/script>/);
-    assert.doesNotMatch(html, /<script[^>]+src="https?:\/\//);
-    const css = await fetch(base + '/demo-tailwind.css');
-    assert.equal(css.status, 200);
-    assert.equal(css.headers.get('content-type'), 'text/css; charset=utf-8');
-    assert.equal(css.headers.get('cache-control'), 'no-cache');
-    assert.equal(css.headers.get('x-content-type-options'), 'nosniff');
-    const styles = await css.text();
-    assert.match(styles, /tailwindcss v3\.4\.17/);
-    assert.ok(styles.includes('drop-shadow(0 0 45px rgba(201,169,97,.85))'), '切換至洞府時動態插入的八卦動效也要有樣式');
-    assert.match(styles, /@media\s*\(min-width:640px\)/);
-    const license = await fetch(base + '/vendor/tailwindcss-3.4.17.MIT.txt');
-    assert.equal(license.status, 200);
-    assert.match(await license.text(), /MIT License/);
+  await t.test('已下架的展示頁、樣式與兩張舊門禁 QR 圖不公開', async () => {
+    const retired = ['/demo-tabs', '/demo-tabs.html', '/demo-tailwind.css', '/qrcode_20260925.png', '/qrcode_20260928.png'];
+    for (const path of retired) {
+      assert.equal((await fetch(base + path, { redirect: 'manual' })).status, 404, path);
+    }
+    assert.equal((await fetch(base + '/vendor/tailwindcss-3.4.17.MIT.txt')).status, 200);
   });
   await t.test('管理頁依序載入本站 React 與 Lucide，並延遲載入本站動畫與 QR 依賴', async () => {
     const packages = [

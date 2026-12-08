@@ -48,7 +48,6 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
   const tailwindCssPath = resolve(root, 'public/tailwind.css');
   const tailwindCss = existsSync(tailwindCssPath) ? readFileSync(tailwindCssPath) : null;
   const publicAssets = new Map([
-    ['/demo-tabs.html', 'text/html; charset=utf-8'], ['/demo-tailwind.css', 'text/css; charset=utf-8'],
     ['/manifest.webmanifest', 'application/manifest+json'], ['/pwa.js', 'text/javascript; charset=utf-8'],
     ['/pwa.css', 'text/css; charset=utf-8'], ['/offline.html', 'text/html; charset=utf-8'],
     ['/favicon.svg', 'image/svg+xml'], ['/icons/apple-touch-icon.png', 'image/png'],
