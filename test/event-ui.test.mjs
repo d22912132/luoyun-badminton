@@ -5,6 +5,54 @@ import vm from 'node:vm';
 
 const html = readFileSync(new URL('../console.html', import.meta.url), 'utf8');
 
+test('弟子名冊跨頁複製及匯出目前篩選結果，CSV 保留中文並將道號當作資料', async () => {
+  const members = Array.from({ length: 12 }, (_, i) => ({
+    id: String(i), nickname: '驗收' + i, gender: 'female', level: 5, referrer: '不匯出的私人備註'
+  }));
+  members[11].nickname = '驗收,"飛羽"\n二';
+  members.push({ id: 'other', nickname: '其他道號', gender: 'male', level: 1 });
+  let hooks, copied, download;
+  const E = (tag, props, ...children) => ({ tag, props, children });
+  const ctx = vm.createContext({
+    E, D: (className, ...children) => E('div', { className }, ...children), S: () => null,
+    useState: () => [hooks.shift(), () => {}], useRef: () => ({}), byGender: rows => rows,
+    copyText: async text => { copied = text; return true; }, Blob,
+    downloadBlob: (blob, filename) => { download = { blob, filename }; }, todayKey: () => '2026-12-08',
+    PageHead: 'PageHead', Btn: 'Btn', Empty: 'Empty', MemberCard: 'MemberCard', ReadOnlyHint: 'ReadOnlyHint', Icon: 'Icon',
+    T3: '', JADE: '', INPUT: ''
+  });
+  vm.runInContext(html.slice(html.indexOf('  function realmOf('), html.indexOf('  var REALM_INFO=')), ctx);
+  vm.runInContext(html.slice(html.indexOf('  function memberRosterColumns('), html.indexOf('  function MemberCard(')), ctx);
+  function flatten(node) {
+    if (Array.isArray(node)) return node.flatMap(flatten);
+    return node && typeof node === 'object' ? [node, ...flatten(node.children)] : [];
+  }
+  function render(query, isAdmin = true) {
+    hooks = ['female', query, 2, 'nascent'];
+    return flatten(ctx.MembersPage({ members, isAdmin, flash() {} }));
+  }
+  const buttons = nodes => nodes.filter(n => n.tag === 'Btn' && ['複製名冊', '匯出 CSV'].includes(n.children[0]));
+  const nodes = render('驗收');
+  assert.equal(nodes.filter(n => n.tag === 'MemberCard').length, 2);
+  const [copy, csv] = buttons(nodes);
+  await copy.props.onClick();
+  assert.match(copied, /共 12 人/);
+  assert.match(copied, /1\. 驗收0｜女｜元嬰期（5 級）/);
+  assert.match(copied, /12\. 驗收,"飛羽" 二/);
+  assert.doesNotMatch(copied, /其他道號|私人備註/);
+  csv.props.onClick();
+  assert.equal(download.filename, '落雲宗弟子名冊-2026-12-08.csv');
+  const bytes = Buffer.from(await download.blob.arrayBuffer());
+  assert.equal(bytes.subarray(0, 3).toString('hex'), 'efbbbf');
+  const content = bytes.toString('utf8');
+  assert.match(content, /"道號","性別","境界","程度"\r\n"驗收0","女","元嬰期","5"/);
+  assert.match(content, /"驗收,""飛羽""\n二","女","元嬰期","5"/);
+  assert.doesNotMatch(content, /其他道號|私人備註/);
+  assert.match(ctx.memberRosterCsv([{ nickname: '＋道號', gender: 'female', level: 5 }]), /"'＋道號"/);
+  assert.ok(buttons(render('沒有符合的搜尋')).every(n => n.props.disabled));
+  assert.equal(buttons(render('驗收', false)).length, 0);
+});
+
 test('管理輪詢同版本只查登入狀態，版本或帳號變更才下載資料', async () => {
   const owner = { id: 'owner' }, elder = { id: 'elder' };
   let session = { me: owner, version: 7 }, calls = [], displayed, shownAdmin, delayedState;

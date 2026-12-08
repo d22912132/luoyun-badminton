@@ -1729,15 +1729,19 @@
       'END:VEVENT',
       'END:VCALENDAR'
     ].join('\r\n');
-    var blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    var url = URL.createObjectURL(blob);
+    var filename = (ev.dateText ? ev.dateText.replace(/[\/\s]/g, '-') : (ev.date || 'event')) + '-落雲宗集結.ics';
+    downloadBlob(new Blob([ics], { type: 'text/calendar;charset=utf-8' }), filename);
+  }
+  function downloadBlob(blob, filename) {
     var a = document.createElement('a');
-    a.href = url;
-    a.download = (ev.dateText ? ev.dateText.replace(/[\/\s]/g, '-') : (ev.date || 'event')) + '-落雲宗集結.ics';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    var url = URL.createObjectURL(blob);
+    try {
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+    } finally {
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    }
   }
   /* 萬劍歸宗 QR 劍陣：由 /sword-qr.js 把門禁 QR 化為飛劍陣（與 board.html 同一份元件）。
      解析中先顯示原圖；解析或「劍陣自檢解碼」失敗就一直顯示原圖，入場永遠不受影響。 */
@@ -3384,6 +3388,32 @@
     });
   }
 
+  function memberRosterColumns(m) {
+    var gender = m.gender === 'male' ? '男' : m.gender === 'female' ? '女' : '—';
+    var level = m.level == null ? '' : m.level;
+    return [m.nickname || '', gender, level === '' ? '' : REALM_LABEL[realmOf(level)], level];
+  }
+
+  function memberRosterText(members) {
+    return ['【落雲宗・弟子名冊】共 ' + members.length + ' 人'].concat(members.map(function (m, i) {
+      var row = memberRosterColumns(m);
+      row[0] = row[0].replace(/\s+/g, ' ').trim();
+      var realm = row[2] ? '｜' + row[2] + '（' + row[3] + ' 級）' : '';
+      return (i + 1) + '. ' + row[0] + '｜' + row[1] + realm;
+    })).join('\n');
+  }
+
+  function memberRosterCsv(members) {
+    function cell(value) {
+      var s = String(value);
+      // 開啟 CSV 時保留試算表可能視為公式的道號為文字。
+      if (/^(?:[\t\r\n\0]|\s*[=+\-@＝＋－＠])/.test(s)) s = "'" + s;
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    var rows = [['道號', '性別', '境界', '程度']].concat(members.map(memberRosterColumns));
+    return '\uFEFF' + rows.map(function (row) { return row.map(cell).join(','); }).join('\r\n') + '\r\n';
+  }
+
   function MembersPage(p) {
     var a = useState('all'), filter = a[0], setFilter = a[1];
     var b = useState(''), q = b[0], setQ = b[1];
@@ -3418,6 +3448,19 @@
       setMemberPage(next);
       scrollListBelowHeader(memberListTop);
     }
+    async function copyRoster() {
+      var ok = await copyText(memberRosterText(rows));
+      p.flash(ok ? '已複製 ' + rows.length + ' 位弟子的名冊' : '無法複製名冊，請確認剪貼簿權限或匯出 CSV', ok ? 'ok' : 'bad');
+    }
+    function exportRoster() {
+      try {
+        var blob = new Blob([memberRosterCsv(rows)], { type: 'text/csv;charset=utf-8' });
+        downloadBlob(blob, '落雲宗弟子名冊-' + todayKey() + '.csv');
+        p.flash('已送出 ' + rows.length + ' 位弟子的 CSV 下載', 'ok');
+      } catch (err) {
+        p.flash('無法下載名冊 CSV，請再試一次', 'bad');
+      }
+    }
 
     return D('',
       E(PageHead, {
@@ -3449,6 +3492,10 @@
             return E('button', { key: r, type: 'button', className: 'chip', 'aria-pressed': on, onClick: function () { setRealmFilter(on ? 'all' : r); resetMemberPage(); } },
               REALM_LABEL[r], E('span', { className: 'seg-count' }, String(realmCounts[r] || 0)));
           })))),
+      p.isAdmin ? D('mt-3 flex flex-wrap items-center gap-2', { role: 'group', 'aria-label': '匯出篩選後的弟子名冊' },
+        E(Btn, { variant: 'soft', size: 'sm', icon: 'Copy', className: 'tap-44', disabled: !rows.length, onClick: copyRoster }, '複製名冊'),
+        E(Btn, { variant: 'outline', size: 'sm', icon: 'Download', className: 'tap-44', disabled: !rows.length, onClick: exportRoster }, '匯出 CSV'),
+        S('type-caption ' + T3, '符合篩選 ' + rows.length + ' 人')) : null,
       rows.length === 0
         ? D('mt-5', E(Empty, { icon: 'UserSearch', title: '名冊上沒有相符的弟子', hint: '換個條件或關鍵字，或按上方「收錄弟子」建檔。' }))
         : D('mt-5', { ref: memberListTop },
