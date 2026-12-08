@@ -4,12 +4,21 @@ import { getOfficialCalendar, supportedCalendarYears } from './calendar.mjs';
 import indexHtml from './index.html';
 import consoleHtml from './console.html';
 import serviceWorker from './service-worker.js';
-import { pwaResponse, versionedHtml } from './pwa.mjs';
+import { consoleResponse, liveHtml, liveHtmlHeaders as headers, pwaResponse, versionedHtml } from './pwa.mjs';
 
-const pages = { '/console.html': consoleHtml, '/rite.html': indexHtml };
 const snapshot = JSON.parse(indexHtml.match(/id="snapshot">\s*([\s\S]*?)<\/script>/)[1]);
-const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-  'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'same-origin' };
+
+function serveConsole(request, version) {
+  const response = consoleResponse(request, version, () => consoleHtml);
+  response.headers.set('Vary', 'Accept-Encoding');
+  // Compress full responses here so edge transformations cannot drop the validator.
+  const accepted = request.cf ? request.cf.clientAcceptEncoding || '' : request.headers.get('Accept-Encoding') || '';
+  const gzip = accepted.match(/(?:^|,)\s*gzip(?:\s*;\s*q=(\d(?:\.\d*)?))?\s*(?=,|$)/i);
+  if (response.status !== 200 || !gzip || Number(gzip[1]) === 0) return response;
+  response.headers.set('Content-Encoding', 'gzip');
+  return new Response(response.body?.pipeThrough(new CompressionStream('gzip')) ?? null,
+    { headers: response.headers, encodeBody: 'manual' });
+}
 
 export class Club extends DurableObject {
   constructor(ctx, env) {
@@ -76,10 +85,9 @@ export default {
     if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405 });
     // 排位功能暫停公開，舊書籤一併導回佈告，保留程式與資料供後續開發。
     if (path === '/' || path === '/index.html' || path === '/board.html' || path === '/court.html') return new Response(null, { status: 307, headers: { ...headers, Location: '/console.html' } });
-    if (Object.hasOwn(pages, path)) {
-      const html = versionedHtml(pages[path], version).replace('<head>', '<head><meta name="club-live" content="true">')
-        .replace(/(<script type="application\/json" id="snapshot">)[\s\S]*?(<\/script>)/, '$1{}$2');
-      return new Response(request.method === 'HEAD' ? null : html, { headers });
+    if (path === '/console.html') return serveConsole(request, version);
+    if (path === '/rite.html') {
+      return new Response(request.method === 'HEAD' ? null : liveHtml(versionedHtml(indexHtml, version)), { headers });
     }
     if (env.ASSETS) {
       const res = await env.ASSETS.fetch(request);

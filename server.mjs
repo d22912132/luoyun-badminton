@@ -6,7 +6,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHandler, seed } from './club.mjs';
 import { getOfficialCalendar, supportedCalendarYears } from './calendar.mjs';
-import { pwaResponse, versionedHtml } from './pwa.mjs';
+import { consoleResponse, pwaResponse, versionedHtml } from './pwa.mjs';
 
 const root = dirname(fileURLToPath(import.meta.url));
 export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'data'), origin = process.env.PUBLIC_ORIGIN || '', setupToken = process.env.SETUP_TOKEN } = {}) {
@@ -26,8 +26,12 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
     if (!existsSync(file)) writeFileSync(file, randomBytes(24).toString('hex'), { mode: 0o600 });
     setupToken = readFileSync(file, 'utf8').trim();
   }
-  const localVersion = () => createHash('sha256').update(['console.html', 'public/pwa.js', 'public/pwa.css', 'service-worker.js']
-    .map(name => readFileSync(resolve(root, name), 'utf8')).join('\n')).digest('hex').slice(0, 20);
+  const readConsole = () => readFileSync(resolve(root, 'console.html'), 'utf8');
+  const versionFiles = ['public/pwa.js', 'public/pwa.css', 'service-worker.js'];
+  const localVersion = (html = readConsole()) => {
+    const stylesAndScripts = versionFiles.map(name => readFileSync(resolve(root, name), 'utf8'));
+    return createHash('sha256').update([html, ...stylesAndScripts].join('\n')).digest('hex').slice(0, 20);
+  };
   const readHtml = name => versionedHtml(readFileSync(resolve(root, name), 'utf8'), localVersion());
   const snapshot = JSON.parse(readHtml('index.html').match(/id="snapshot">\s*([\s\S]*?)<\/script>/)[1]);
   const handler = createHandler({ db: adapter, initialState: seed(snapshot), setupToken, origin, readHtml });
@@ -67,6 +71,12 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
   const server = http.createServer(async (req, res) => {
     req.setEncoding('utf8');
     const url = new URL(req.url, 'http://localhost');
+    if (url.pathname === '/console.html' && ['GET', 'HEAD'].includes(req.method)) {
+      const html = readConsole();
+      const response = consoleResponse(new Request(url, { method: req.method, headers: req.headers }), localVersion(html), () => html);
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      return res.end(await response.text());
+    }
     const pwa = ['/app-version.json', '/sw.js'].includes(url.pathname)
       ? pwaResponse(new Request(url, { method: req.method }), localVersion(), readFileSync(resolve(root, 'service-worker.js'), 'utf8')) : null;
     if (pwa) {

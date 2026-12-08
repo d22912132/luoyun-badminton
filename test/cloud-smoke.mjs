@@ -8,6 +8,20 @@ async function api(path, body) {
   return { status: res.status, body: await res.json(), cookie: res.headers.get('set-cookie') };
 }
 const owner = { token: 'local-worker-test', account: 'worker-test', name: '雲端驗收', pin: 'Worker-test-982!' };
+const shell = await fetch(base + '/console.html', { headers: { 'Accept-Encoding': 'gzip' } });
+const shellTag = shell.headers.get('etag');
+assert.equal(shell.status, 200);
+assert.ok(shellTag);
+assert.match(shell.headers.get('vary'), /Accept-Encoding/i);
+assert.equal(shell.headers.get('content-encoding'), 'gzip');
+assert.match(await shell.text(), /name="club-live"/);
+const sameShell = await fetch(base + '/console.html', { headers: { 'If-None-Match': shellTag } });
+assert.equal(sameShell.status, 304);
+assert.equal(await sameShell.text(), '');
+const identityShell = await fetch(base + '/console.html', { headers: { 'Accept-Encoding': 'gzip;q=0, identity' } });
+assert.equal(identityShell.headers.get('content-encoding'), null);
+await identityShell.body.cancel();
+
 if ((await api('session')).body.needsSetup) {
   const setup = await api('setup', owner); assert.equal(setup.status, 200, JSON.stringify(setup.body));
 }

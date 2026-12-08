@@ -43,8 +43,12 @@
         latestVersion = await fetchVersion();
         if (registration) registration.update().catch(function () {});
         if (latestVersion !== loadedVersion) show('發現新版本。更新會重新載入頁面，請先儲存目前的內容。', true);
-        else if (manual) show('目前已是最新版本。', false);
-        else if (notice) notice.hidden = true;
+        else {
+          // 網頁已由正常導覽更新時，讓已下載的 worker 接手。這裡不重新載入頁面。
+          if (registration && registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+          if (manual) show('目前已是最新版本。', false);
+          else if (notice) notice.hidden = true;
+        }
         return true;
       } catch (error) {
         show(navigator.onLine === false ? '目前離線，無法確認新版本；活動與名單更新需要網路連線。' : '暫時無法確認新版本，恢復連線或重新開啟時會再檢查。', false);
@@ -97,6 +101,7 @@
         var worker = reg.installing;
         if (worker) worker.addEventListener('statechange', function () { if (worker.state === 'installed') check(false); });
       });
+      if (reg.waiting) check(false);
     }).catch(function () { show('App 離線功能尚未啟用，仍可連線使用；請重新開啟後再試。', false); });
     // 其他分頁啟用新版時，只檢查與提示，絕不強制重整正在編輯的分頁。
     navigator.serviceWorker.addEventListener('controllerchange', function () { check(false); });

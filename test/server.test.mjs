@@ -47,6 +47,31 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal((await fetch(base + '/data/club.sqlite')).status, 404);
     assert.equal((await fetch(base + '/server.mjs')).status, 404);
   });
+  await t.test('管理頁重新驗證回傳 304，敏感資料與版本檔維持禁止快取', async () => {
+    const path = base + '/console.html?tab=members';
+    const first = await fetch(path);
+    const versionResponse = await fetch(base + '/app-version.json');
+    const { version } = await versionResponse.json();
+    const tag = first.headers.get('etag');
+    assert.equal(first.status, 200);
+    assert.equal(tag, 'W/"console-' + version + '"');
+    assert.equal(first.headers.get('cache-control'), 'private, no-cache, no-transform');
+    assert.match(await first.text(), /<meta name="club-live" content="true">/);
+    for (const method of ['GET', 'HEAD']) {
+      const same = await fetch(path, { method, headers: { 'If-None-Match': tag } });
+      assert.equal(same.status, 304);
+      assert.equal(same.headers.get('etag'), tag);
+      assert.equal(await same.text(), '');
+    }
+    const stale = await fetch(path, { headers: { 'If-None-Match': '"console-previous"' } });
+    assert.equal(stale.status, 200);
+    assert.ok((await stale.text()).includes('content="' + version + '"'));
+    assert.equal(versionResponse.headers.get('cache-control'), 'no-store');
+    assert.equal((await fetch(base + '/api/public')).headers.get('cache-control'), 'no-store');
+    const rite = await fetch(base + '/rite.html');
+    assert.equal(rite.headers.get('cache-control'), 'no-store');
+    assert.match(await rite.text(), /<script type="application\/json" id="snapshot">\{\}<\/script>/);
+  });
   await t.test('background assets support GET and HEAD without exposing other files', async () => {
     for (const name of ['yunmeng-mountains-v1.webp', 'yunmeng-mountains-small-v1.webp',
         'yunmeng-dark-v1.jpg', 'yunmeng-dark-small-v1.jpg',

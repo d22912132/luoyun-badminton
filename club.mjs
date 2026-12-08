@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
 import { Buffer } from 'node:buffer';
+import { liveHtml } from './pwa.mjs';
 
 const now = () => new Date().toISOString();
 // 「落雲宗掌門」必須對應真的掌門權限，不能只是自己填上去的稱號
@@ -536,13 +537,11 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
         if (path === '/' || path === '/index.html' || path === '/board.html' || path === '/court.html') {
           res.writeHead(307, { Location: '/console.html' }); return res.end();
         }
-        const files = { '/console.html': 'console.html', '/rite.html': 'index.html', '/health': null };
+        const files = { '/rite.html': 'index.html', '/health': null };
         if (!Object.hasOwn(files, path)) reject('找不到頁面', 404);
         if (path === '/health') return json({ ok: true });
-        let html = readHtml(files[path]);
         // Live pages never silently display the repository's historical snapshot on an API error.
-        html = html.replace('<head>', '<head><meta name="club-live" content="true">')
-          .replace(/(<script type="application\/json" id="snapshot">)[\s\S]*?(<\/script>)/, '$1{}$2');
+        const html = liveHtml(readHtml(files[path]));
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); return res.end(req.method === 'HEAD' ? '' : html);
       }
       if (!['GET', 'POST'].includes(req.method)) reject('不支援的請求', 405);

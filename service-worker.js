@@ -31,7 +31,8 @@ self.addEventListener('fetch', event => {
   // 名單、帳號與所有寫入請求都走網路，不進入離線快取。
   if (event.request.method !== 'GET' || event.request.mode !== 'navigate' ||
       url.origin !== self.location.origin) return;
-  event.respondWith(fetch(event.request, { cache: 'no-store' }).catch(async () => {
+  // 導覽先向伺服器重新驗證；同版 console.html 可沿用瀏覽器的 HTTP 快取。
+  event.respondWith(fetch(event.request, { cache: 'no-cache' }).catch(async () => {
     const cache = await caches.open(CACHE);
     return (await cache.match('/offline.html')) || Response.error();
   }));
