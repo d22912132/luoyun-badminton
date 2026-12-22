@@ -76,6 +76,17 @@
 12. 新樣式使用 console.html `:root` 與淺色主題的語意 token（文字、主色、狀態、動效時間），不要再寫死色碼。public/tailwind.css 是預先編譯的，新的 Tailwind 任意值 class 不會生效，請寫進 console.html 的 `<style>`。新增背景圖需同步加入 server.mjs 的 bgNames 與 test/server.test.mjs。圖示只用 14／16／20 三級（暫停中的戰術排位除外，大型裝飾圖示可例外）。
 13. 載入骨架依網址畫成列表或活動頁的實際尺寸；localStorage 的 luoyun-signed-in 只記「上次是否登入」，讓桌機頁首先保留分頁列高度。改動頁首、活動卡或活動頁主卡的高度時，請同步調整 `.skel-*` 尺寸。
 
+## UI／UX 設計參考
+
+調整網站介面時，依需求查閱以下收藏。公開頁可參考導覽、內容層次與局部動效，管理後台可參考儀表板、篩選與操作回饋。採用時沿用落雲宗的仙俠風格與深淺色設計，優先確認手機操作、載入效能與減少動態設定。引用第三方程式碼或素材前，先確認適用授權。
+
+- 3D 與捲動互動網站案例：[Scrolltide](https://scrolltide.co/)
+- 導覽列與分頁靈感：[Navbar Gallery](https://navbar.gallery/)
+- 動畫元件與操作回饋：[Scrolltide Components](https://scrolltide.co/components)
+- Shader 與動態背景：[Scrolltide Shaders](https://scrolltide.co/shaders)
+- 儀表板與應用程式介面：[Scrolltide UI](https://scrolltide.co/ui)
+- 網站範例：[Sprig](https://scrolltide.co/templates/sprig)、[Coldfront](https://scrolltide.co/templates/coldfront)、[Glazier](https://scrolltide.co/templates/glazier)、[Swayline](https://scrolltide.co/templates/swayline)
+
 ## 共編注意事項
 
 - 先確認其他 AI／使用者有沒有未提交、未追蹤或已暫存的變更，保留它們。
