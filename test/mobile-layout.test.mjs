@@ -15,16 +15,36 @@ test('名單翻頁在更新後依實際頁首高度定位，保留留白並尊�
     let frame,scroll;
     const target={current:{getBoundingClientRect:()=>({top:400})}};
     const ctx=vm.createContext({requestAnimationFrame:fn=>frame=fn,
-      document:{querySelector:()=>({getBoundingClientRect:()=>({height})})},
-      window:{scrollY:900,matchMedia:()=>({matches:reduced}),scrollTo:options=>scroll=options}});
+      document:{documentElement:{dataset:{}},querySelector:selector=>({offsetHeight:selector==='.site-header'?height:54})},
+      window:{innerWidth:1024,innerHeight:768,scrollY:900,matchMedia:()=>({matches:reduced}),scrollTo:options=>scroll=options}});
     vm.runInContext(html.slice(html.indexOf('  function scrollListBelowHeader('),html.indexOf('  function MembersPage(')),ctx);
     ctx.scrollListBelowHeader(target);assert.equal(scroll,undefined);
     target.current.getBoundingClientRect=()=>({top:380});frame();assert.equal(scroll,undefined);
     target.current.getBoundingClientRect=()=>({top:350});frame();
-    assert.equal(scroll.top,1250-height-12);assert.equal(scroll.behavior,reduced?'auto':'smooth');
-    const nextY=900-scroll.top+350;assert.equal(nextY,height+12);
+    assert.equal(scroll.top,1250-height-54-12);assert.equal(scroll.behavior,reduced?'instant':'smooth');
+    const nextY=900-scroll.top+350;assert.equal(nextY,height+54+12);
     target.current.getBoundingClientRect=()=>({top:-2000});ctx.scrollListBelowHeader(target);frame();frame();assert.equal(scroll.top,0);
     scroll=undefined;ctx.scrollListBelowHeader(target);target.current=null;frame();frame();assert.equal(scroll,undefined);
+  }
+});
+
+test('手機翻頁保留段落捷徑高度，弟子名冊無捷徑時僅留間距',()=>{
+  for (const [width,height] of [[320,568],[844,390]]) {
+    for (const barHeight of [54,0]) {
+      const chrome={};
+      let scroll;
+      const ctx=vm.createContext({
+        _chrome:chrome,queueChrome(){},requestAnimationFrame:fn=>fn(),
+        document:{documentElement:{dataset:{fx:'off'},scrollHeight:3000},
+          querySelector:selector=>selector==='.site-header'?{offsetHeight:76}:barHeight?{offsetHeight:barHeight}:null},
+        window:{innerWidth:width,innerHeight:height,scrollY:900,scrollTo:opts=>scroll=opts}
+      });
+      vm.runInContext(html.slice(html.indexOf('  function scrollListBelowHeader('),html.indexOf('  function memberRosterColumns(')),ctx);
+      ctx.scrollListBelowHeader({current:{getBoundingClientRect:()=>({top:-300})}});
+      assert.equal(scroll.top,600-barHeight-12);
+      assert.equal(scroll.behavior,'instant');
+      assert.equal(chrome.jump,scroll.top);
+    }
   }
 });
 
@@ -52,16 +72,21 @@ test('首頁先呈現活動且保留行事曆、分類與空白狀態',()=>{
   }
 });
 
+function loadEventDetail(ctx) {
+  const section=(start,end)=>html.slice(html.indexOf('  function '+start+'('),html.indexOf('  function '+end+'('));
+  vm.runInContext(section('pagination','MembersPage')+section('eventVenueName','EventCard')+section('EventDetail','StatusBadge'),ctx);
+}
+
 test('精簡摘要仍保留期限、觀望候補與超額警告，管理名單入口可使用',()=>{
   const E=(tag,props,...children)=>({tag,props,children});
   const ctx=vm.createContext({E,D:(className,...children)=>E('div',{className},...children),S:(className,...children)=>E('span',{className},...children),
-    useState:v=>[v,()=>{}],useRef:()=>({current:null}),resolveRoster:r=>r,capacityOf:()=>35,
+    useEffect(){},useState:v=>[v,()=>{}],useRef:()=>({current:null}),resolveRoster:r=>r,capacityOf:()=>35,
     fillPct:(n,c)=>Math.min(100,Math.round(n/c*100)),eventLabel:()=>({label:'活動狀態',tone:''}),
     byGender:r=>r,gateQrOf:()=>'',notesOf:()=>[],rulesOf:()=>[],statusMeta:()=>({tone:'',seg:{}}),flow:()=>null,
     metaLine:()=>null,makeGoogleCalendarUrl:()=>'',DateSeal:'DateSeal',Btn:'Btn',Icon:'Icon',RosterCard:'RosterCard',InfoRow:'InfoRow',RuleRows:'RuleRows',Empty:'Empty',
     JADE:'jade',GOLD:'gold',CIN:'red',T1:'primary',T2:'body',T3:'muted',SOFT_CARD:'',PER_COURT:7,
     INPUT:'',BTN:'',BTN_SIZE:{sm:''},BTN_VAR:{soft:'',outline:''}});
-  vm.runInContext(html.slice(html.indexOf('  function EventDetail('),html.indexOf('  function StatusBadge(')),ctx);
+  loadEventDetail(ctx);
   for(const count of [0,25,36])for(const isAdmin of [false,true]){
     let opened;
     const p={ev:{title:'驗收',courts:5,roster:Array.from({length:count},(_,i)=>({rid:i,status:'going',gender:'male',nickname:'道友'+i})),signupDeadline:'2099-12-21T00:00',cancellationDeadline:'2099-12-20T23:00'},members:[],venues:[],isAdmin,
@@ -71,7 +96,12 @@ test('精簡摘要仍保留期限、觀望候補與超額警告，管理名單�
     assert.deepEqual(times,['2099-12-21T00:00','2099-12-20T23:00']);
     const text=nodes.flatMap(n=>n.children??[]).filter(n=>typeof n==='string');
     assert.ok(text.includes(count+' / 35'));assert.ok(text.includes('觀望 0'));assert.ok(text.includes('候補 0'));
-    assert.equal(text.some(t=>t.includes('請改列候補或加開場地')),count>35);
+    assert.equal(text.some(t=>t.includes('請改列候補或加開場地')),isAdmin&&count>35);
+    assert.equal(text.some(t=>t.includes('已超出 1 人')),count>35);
+    p.ev.cancellationDeadline=p.ev.signupDeadline;
+    const combined=flatten(ctx.EventDetail(p));
+    assert.deepEqual(combined.filter(n=>n.tag==='time').map(n=>n.props.dateTime),[p.ev.signupDeadline]);
+    assert.ok(combined.some(n=>n.children?.includes('報名及免費取消截止')));
     const share=nodes.find(n=>n.tag==='Btn'&&n.children.includes('生成傳訊符'));
     assert.equal(!!share,isAdmin);
     if(isAdmin){nodes.find(n=>n.tag==='Btn'&&n.children.includes('自名冊點將')).props.onClick();assert.equal(opened.type,'pick');}
@@ -163,15 +193,15 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
   const ctx=vm.createContext({E,D:(cls,...args)=>wrap('div',cls,args),S:(cls,...args)=>wrap('span',cls,args),
     useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return[values[i],v=>values[i]=v];},
     useRef(){const i=refCursor++;return refs[i]||(refs[i]={current:{target:i}});},
-    scrollListBelowHeader:ref=>scrolled=ref,resolveRoster:r=>r,capacityOf:()=>35,fillPct:()=>0,
+    useEffect:fn=>fn(),scrollListBelowHeader:ref=>scrolled=ref,resolveRoster:r=>r,capacityOf:()=>35,fillPct:()=>0,
     eventLabel:()=>({}),byGender:r=>r,gateQrOf:()=>'',notesOf:()=>[],rulesOf:()=>[],statusMeta:()=>({}),
     flow:()=>null,metaLine:()=>null,makeGoogleCalendarUrl:()=>'',nameLine:r=>r.nickname,
     location:{origin:'https://example.test'},
     DateSeal:'DateSeal',Btn:'Btn',Icon:'Icon',RosterCard:'RosterCard',InfoRow:'InfoRow',RuleRows:'RuleRows',Empty:'Empty',
     JADE:'',GOLD:'',CIN:'',T1:'',T2:'',T3:'',SOFT_CARD:'',PER_COURT:7,INPUT:'',BTN:'',BTN_SIZE:{sm:''},BTN_VAR:{soft:'',outline:''}});
-  vm.runInContext(html.slice(html.indexOf('  function EventDetail('),html.indexOf('  function StatusBadge(')),ctx);
+  loadEventDetail(ctx);
   const roster=Array.from({length:26},(_,i)=>({rid:String(i),nickname:i===25?'Needle道友':'道友'+i,status:i===25?'wait':'going',gender:'male'}));
-  const p={ev:{id:'e1',title:'驗收',dateText:'1/1',roster,courts:5},members:[],venues:[],isAdmin:true,setModal:value=>modal=value};
+  const p={view:{},ev:{id:'e1',title:'驗收',dateText:'1/1',roster,courts:5},members:[],venues:[],isAdmin:true,setModal:value=>modal=value};
   const render=()=>{cursor=0;refCursor=0;return flatten(ctx.EventDetail(p));};
   const search=nodes=>nodes.find(n=>n.tag==='input');
   const rows=nodes=>nodes.filter(n=>n.tag==='RosterCard');
@@ -181,6 +211,9 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
   nodes.find(n=>n.props?.['aria-label']==='入陣名冊第 3 頁').props.onClick();
   nodes=render();assert.equal(rows(nodes).length,6);
   assert.equal(scrolled,refs[0]);
+  assert.equal(p.view.page,3);
+  values=[];nodes=render();
+  assert.equal(rows(nodes).length,6);
   assert.match(nodes.find(n=>n.props?.ref===refs[0]).props.className,/event-roster-heading/);
   search(nodes).props.onChange({target:{value:'  NEEDLE  '}});
   nodes=render();assert.equal(values[1],1);assert.deepEqual(rows(nodes).map(n=>n.props.r.nickname),['Needle道友']);
@@ -213,9 +246,9 @@ test('未開團日期提供原生按鈕、可切換選取狀態，保留活動�
   };
   const ctx=vm.createContext({E,D:(cls,...args)=>wrap('div',cls,args),S:(cls,...args)=>wrap('span',cls,args),
     useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return[values[i],v=>values[i]=typeof v==='function'?v(values[i]):v];},
-    useEffect(){},todayKey:()=> '2026-12-03',pad2:n=>String(n).padStart(2,'0'),Btn:'Btn',Icon:'Icon',T1:'',T2:'',T3:'',JADE:'',GOLD:''});
+    useEffect(run){run();},todayKey:()=> '2026-12-03',pad2:n=>String(n).padStart(2,'0'),Btn:'Btn',Icon:'Icon',T1:'',T2:'',T3:'',JADE:'',GOLD:''});
   vm.runInContext(html.slice(html.indexOf('  function TrialCalendar('),html.indexOf('  function IntentPanel(')),ctx);
-  const p={events:[{id:'event-25',date:'2026-12-25',title:'已開團活動'}],isAdmin:false,needAdmin:()=>true,setModal:m=>modal=m,setOpenEventId:id=>opened=id};
+  const p={view:{calendars:{2026:{days:[]}}},events:[{id:'event-25',date:'2026-12-25',title:'已開團活動'}],isAdmin:false,needAdmin:()=>true,setModal:m=>modal=m,setOpenEventId:id=>opened=id};
   const render=()=>{cursor=0;return flatten(ctx.TrialCalendar({p}));};
   let nodes=render();nodes.find(n=>n.tag==='Btn'&&n.children.includes('展開')).props.onClick();
   nodes=render();
@@ -227,6 +260,8 @@ test('未開團日期提供原生按鈕、可切換選取狀態，保留活動�
   assert.equal(dateButton(nodes,'2026-12-03').props['aria-current'],'date');
   day.props.onClick({stopPropagation(){stopped++;}});
   nodes=render();assert.equal(dateButton(nodes,'2026-12-24').props['aria-pressed'],true);assert.equal(stopped,1);
+  values=[];nodes=render();
+  assert.equal(dateButton(nodes,'2026-12-24').props['aria-pressed'],true);
   nodes.find(n=>n.tag==='Btn'&&n.children.includes('門禁碼')).props.onClick();assert.equal(modal.date,'2026-12-24');
   dateButton(nodes,'2026-12-24').props.onClick({stopPropagation(){}});
   nodes=render();assert.equal(dateButton(nodes,'2026-12-24').props['aria-pressed'],false);

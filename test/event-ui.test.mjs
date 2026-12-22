@@ -15,7 +15,7 @@ test('弟子名冊跨頁複製及匯出目前篩選結果，CSV 保留中文並�
   const E = (tag, props, ...children) => ({ tag, props, children });
   const ctx = vm.createContext({
     E, D: (className, ...children) => E('div', { className }, ...children), S: () => null,
-    useState: () => [hooks.shift(), () => {}], useRef: () => ({}), byGender: rows => rows,
+    useState: () => [hooks.shift(), () => {}], useRef: () => ({}), useEffect() {}, byGender: rows => rows,
     copyText: async text => { copied = text; return true; }, Blob,
     downloadBlob: (blob, filename) => { download = { blob, filename }; }, todayKey: () => '2026-12-08',
     PageHead: 'PageHead', Btn: 'Btn', Empty: 'Empty', MemberCard: 'MemberCard', ReadOnlyHint: 'ReadOnlyHint', Icon: 'Icon',
@@ -155,17 +155,18 @@ test('歷史卡片僅供管理者刪除，先確認才執行，且刪除按鈕�
   const E = (tag, props, ...children) => ({ tag, props, children });
   const ctx = vm.createContext({ E, D: (cls, ...children) => E('div', { className: cls }, ...children), S: () => null,
     capacityOf: () => 7, fillPct: () => 0, eventLabel: () => ({}), eventEnded: () => ended,
-    gateQrOf: () => '', metaLine: () => null, flow: () => null,
+    gateQrOf: ev => ev.gateQr, metaLine: () => null, flow: () => null,
     CARD: '', CARD_HOVER: '', JADE: '', GOLD: '', CIN: '', T1: '', T3: '',
     DateSeal: 'DateSeal', CapacityPill: 'CapacityPill', Icon: 'Icon', Btn: 'Btn' });
-  vm.runInContext(html.slice(html.indexOf('  function EventCard('), html.indexOf('  /* ---------------- event detail')), ctx);
+  vm.runInContext(html.slice(html.indexOf('  function eventVenueName('), html.indexOf('  /* ---------------- event detail')), ctx);
   const ev = { id: 'history-test', title: '測試活動', dateText: '10/1', roster: [{}] };
   const p = { isAdmin: true, eventList: 'history', needAdmin: () => allowed,
     setModal: m => { confirmed = m; }, removeEvent: async row => { assert.equal(row, ev); deleted++; return true; },
     setOpenEventId: () => opened++ };
   const card = ctx.EventCard({ ev, p });
-  assert.equal(card.tag, 'article');
-  assert.equal(card.children[0].tag, 'button');
+  assert.equal(card.tag, 'div');
+  assert.equal(card.children[0].tag, 'article');
+  assert.equal(card.children[0].children[0].tag, 'button');
   const button = card.children[1].children[0];
   assert.equal(button.tag, 'Btn'); assert.equal(button.props.ariaLabel, '刪除歷史活動：測試活動');
   button.props.onClick();
@@ -175,9 +176,23 @@ test('歷史卡片僅供管理者刪除，先確認才執行，且刪除按鈕�
   await confirmed.run(); assert.equal(deleted, 1);
   confirmed = undefined; allowed = false; button.props.onClick(); assert.equal(confirmed, undefined);
   for (const fields of [{ isAdmin: false }, { eventList: 'upcoming' }, { eventList: 'drafts' }]) {
-    assert.equal(ctx.EventCard({ ev, p: { ...p, ...fields } }).tag, 'button');
+    const visible = ctx.EventCard({ ev, p: { ...p, ...fields } });
+    assert.equal(visible.tag, 'article');
+    assert.equal(visible.children[0].tag, 'button');
+    assert.equal(visible.children[1].children[1], null);
   }
-  ended = false; assert.equal(ctx.EventCard({ ev, p }).tag, 'button');
+  ended = false;
+  const live = ctx.EventCard({ ev: { ...ev, gateQr: 'fixture' }, p });
+  assert.equal(live.tag, 'article');
+  const [roster, gate] = live.children[1].children;
+  gate.props.onClick();
+  assert.equal(confirmed.type, 'gateQr');
+  assert.equal(confirmed.ev.id, ev.id);
+  assert.equal(opened, 0);
+  roster.props.onClick();
+  assert.equal(opened, 1);
+  assert.equal(ctx.eventVenueName({place:'羽球館（東區振興路284巷2號）'}), '羽球館');
+  assert.equal(ctx.eventVenueName({place:'羽球館（東區分館）'}), '羽球館（東區分館）');
 });
 function rules() {
   class Clock extends Date { static now() { return Date.parse('2026-10-15T12:00:00+08:00'); } }
