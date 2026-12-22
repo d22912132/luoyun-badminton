@@ -230,8 +230,10 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal(state.logs[0].act, '更新陣列'); assert.equal(state.logs[0].who, owner.account);
     assert.equal(state.logs[0].target, '測試活動'); assert.ok(Number.isFinite(Date.parse(state.logs[0].t)));
     assert.equal(state.logs[0].detail, '新增：紀錄甲（觀望）');
+    assert.deepEqual(state.rosterNotice, { first: '新增：紀錄甲（觀望）', count: 1 });
     await act('writeRoster', { id: eventId, roster: [{ ...original[0], nickname: '偽造名稱', status: 'wait' },
       { ...guest, rid: 'audit-next', nickname: '紀錄乙', status: 'going' }] });
+    assert.deepEqual(state.rosterNotice, { first: '移除：紀錄甲（觀望）', count: 3 });
     assert.equal(state.logs[0].detail, '移除：紀錄甲（觀望）\n狀態：測試弟子（入陣 → 候補）\n新增：紀錄乙（入陣）');
     let roster = state.events.find(e => e.id === eventId).roster;
     await act('writeRoster', { id: eventId, roster });
@@ -401,6 +403,8 @@ test('shared club: authentication, permissions, persistence, validation and conf
     await act('addGuest', { id: eventId, row: { nickname: '測試弟子', gender: 'male', level: 4, status: 'going', addToDb: true } }, ownerCookie, 400);
     assert.equal((await request('/api/state')).body.members.length, before);
     await act('addGuest', { id: eventId, row: { nickname: '新散修', gender: 'male', level: 4, status: 'wait', addToDb: true } });
+    assert.equal(state.logs[0].detail, '新增：新散修（候補）');
+    assert.deepEqual(state.rosterNotice, { first: state.logs[0].detail, count: 1 });
     assert.equal(state.members.length, before + 1);
     assert.equal(state.events.find(e => e.id === eventId).roster.length, 2);
   });

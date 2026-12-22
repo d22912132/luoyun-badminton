@@ -182,6 +182,18 @@ test('歷史卡片僅供管理者刪除，先確認才執行，且刪除按鈕�
     assert.equal(visible.children[1].children[1], null);
   }
   ended = false;
+  ctx.todayKey = () => '2099-01-01';
+  const upcoming = { ...p, eventList: 'upcoming' };
+  const today = { ...ev, date: ctx.todayKey(), gateQr: 'fixture' };
+  const todayActions = ctx.EventCard({ ev: today, p: upcoming, featured: true }).children[1].children;
+  assert.equal(todayActions[0].props.variant, 'soft');
+  assert.equal(todayActions[1].props.variant, 'primary');
+  assert.match(todayActions[1].props.ariaLabel, /出示門禁/);
+  const noGate = ctx.EventCard({ ev: { ...today, gateQr: '' }, p: upcoming, featured: true });
+  assert.equal(noGate.children[1].children[0].props.variant, 'primary');
+  assert.equal(noGate.children[1].children[1], null);
+  const future = ctx.EventCard({ ev: { ...today, date: '2099-01-04' }, p: upcoming, featured: true });
+  assert.equal(future.children[1].children[0].props.variant, 'primary');
   const live = ctx.EventCard({ ev: { ...ev, gateQr: 'fixture' }, p });
   assert.equal(live.tag, 'article');
   const [roster, gate] = live.children[1].children;

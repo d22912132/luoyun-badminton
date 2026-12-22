@@ -483,6 +483,7 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
       }
       ev.roster.push({ ...fields, memberId, rid: randomUUID(), status: row.status, addedBy: me.account, addedAt: now() });
       target = ev.title + '・' + fields.nickname;
+      detail = rosterChangeDetail([], ev.roster.slice(-1));
     } else if (['saveAdmin', 'removeAdmin', 'changePin', 'changeHonorific'].includes(action)) {
       if (!me.superAdmin && !(['changePin', 'changeHonorific'].includes(action) && me.id === id)) reject('需要掌門權限', 403);
       if (action === 'saveAdmin') {
@@ -631,7 +632,13 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
           state = getState(); const currentMe = session(req, state); if (!currentMe) reject('請重新登入', 401);
           resultId = mutate(state, currentMe, body); saveState(state);
         });
-        return json({ ...stateResponse(state, searchParams), me: session(req, state), resultId });
+        // 僅帶回這一次提交的名單摘要，完整歷程仍由 /api/logs 按需載入。
+        let rosterNotice;
+        if (body.action === 'writeRoster' || body.action === 'addGuest') {
+          const lines = state.logs[0].detail.split('\n');
+          rosterNotice = { first: lines[0].slice(0, 100), count: lines.length };
+        }
+        return json({ ...stateResponse(state, searchParams), me: session(req, state), resultId, rosterNotice });
       }
       reject('找不到 API', 404);
     } catch (error) {

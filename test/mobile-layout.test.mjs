@@ -4,6 +4,29 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const html=readFileSync(new URL('../console.html',import.meta.url),'utf8');
 
+test('只在完整特效的首頁自動入陣，尊重活動連結及減少動態',()=>{
+  const ctx=vm.createContext({});
+  vm.runInContext(html.slice(html.indexOf('  function allowIntro('),html.indexOf('  function fxLevelNow(')),ctx);
+  const home={tab:'events',list:'upcoming',event:null};
+  assert.equal(ctx.allowIntro(home,'full',false),true);
+  for(const route of [{event:'e1'},{tab:'members'},{list:'history'},{list:'drafts'}]){
+    assert.equal(ctx.allowIntro({...home,...route},'full',false),false);
+  }
+  for(const fx of ['lite','off'])assert.equal(ctx.allowIntro(home,fx,false),false);
+  assert.equal(ctx.allowIntro(home,'full',true),false);
+});
+
+test('門禁中央固定使用原圖，亮度及動效不改變圖像來源',()=>{
+  const E=(tag,props,...children)=>({tag,props,children});
+  const ctx=vm.createContext({E,D:(className,...children)=>E('div',{className},...children),S:()=>null});
+  vm.runInContext(html.slice(html.indexOf('  function SwordQrSeal('),html.indexOf('  function displayEventDate(')),ctx);
+  for(const bright of [false,true]){
+    const view=ctx.SwordQrSeal({src:'test-image',bright});
+    assert.equal(view.props.className.includes('is-bright'),bright);
+    assert.equal(view.children.find(n=>n?.tag==='img').props.src,'test-image');
+  }
+});
+
 test('手動切換同步指定的主題，保留活動、歷史分類與雜湊，不新增歷史紀錄',()=>{
   const location={href:'https://club.test/console.html?theme=light&event=e1&list=history#roster'};
   let calls=0;
@@ -103,6 +126,7 @@ test('首頁先呈現活動且保留行事曆、分類與空白狀態',()=>{
   const events=[{id:'b',date:'2099-12-25'},{id:'a',date:'2099-01-01'},{id:'draft',publication:'draft'},{id:'old',ended:true}];
   const nodes=flatten(renderEvents(events));const cards=nodes.filter(n=>n.tag==='EventCard');
   assert.deepEqual(cards.map(n=>n.props.ev.id),['a','b']);
+  assert.deepEqual(cards.map(n=>n.props.featured),[true,false]);
   assert.ok(nodes.indexOf(cards[1])<nodes.findIndex(n=>n.tag==='TrialCalendar'));
   assert.equal(nodes.find(n=>n.tag==='PageHead').props.action,null);
   const draftNodes=flatten(renderEvents(events,true,'drafts'));assert.equal(draftNodes.find(n=>n.tag==='EventCard').props.ev.id,'draft');
@@ -257,10 +281,12 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
   assert.match(nodes.find(n=>n.props?.ref===refs[0]).props.className,/event-roster-heading/);
   search(nodes).props.onChange({target:{value:'  NEEDLE  '}});
   nodes=render();assert.equal(values[1],1);assert.deepEqual(rows(nodes).map(n=>n.props.r.nickname),['Needle道友']);
-  assert.ok(nodes.some(n=>n.tag==='button'&&n.children.includes('全部 1')));
+  assert.ok(nodes.some(n=>n.tag==='button'&&n.children.includes('全部 26')));
+  assert.equal(search(nodes).props.type,'text');assert.equal(search(nodes).props.role,'searchbox');
+  assert.ok(nodes.some(n=>n.children?.includes('符合 1–1／1 人')));
   button(nodes,'生成傳訊符').props.onClick();
   assert.equal(modal.type,'line');assert.ok(modal.text.includes('道友0'));assert.ok(modal.text.includes('Needle道友'));
-  nodes.find(n=>n.tag==='button'&&n.children.includes('入陣 0')).props.onClick();
+  nodes.find(n=>n.tag==='button'&&n.children.includes('入陣 25')).props.onClick();
   nodes=render();assert.equal(rows(nodes).length,0);assert.equal(nodes.find(n=>n.tag==='Empty').props.title,'找不到相符的道友');
   nodes.find(n=>n.tag==='button'&&n.children.includes('候補 1')).props.onClick();
   nodes=render();assert.equal(rows(nodes).length,1);
@@ -272,6 +298,9 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
   nodes.find(n=>n.tag==='button'&&n.children.includes('全部 26')).props.onClick();
   nodes=render();assert.equal(rows(nodes).length,10);
   search(nodes).props.onChange({target:{value:'不存在'}});nodes=render();assert.equal(rows(nodes).length,0);
+  const reset=nodes.find(n=>n.tag==='Empty').props.action;
+  assert.equal(reset.children[0],'顯示全部 26 人');reset.props.onClick();
+  nodes=render();assert.equal(search(nodes).props.value,'');assert.equal(rows(nodes).length,10);
   button(nodes,'地點').props.onClick();assert.equal(scrolled,refs[1]);
   button(nodes,'門規').props.onClick();assert.equal(scrolled,refs[2]);
   button(nodes,'名單').props.onClick();assert.equal(scrolled,refs[0]);
