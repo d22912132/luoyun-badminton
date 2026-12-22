@@ -160,6 +160,34 @@ test('主程式的更新保護涵蓋未儲存表單、開啟的視窗與正在�
   }
 });
 
+test('離線頁沿用主題、顯示連線狀態並在原活動網址重試', () => {
+  const html = readFileSync(new URL('../public/offline.html', import.meta.url), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+  for (const [query, theme] of [['?theme=light&event=first', 'light'], ['?event=second&list=history', 'dark']]) {
+    let reloads = 0;
+    const location = new URL('https://club.test/console.html' + query + '#roster');
+    location.reload = () => { reloads++; };
+    const window = new Target(), title = new Element(), note = new Element(), retry = new Element();
+    title.textContent = '宗門暫時未連線';
+    const document = {
+      documentElement: { dataset: {} },
+      querySelector: sel => ({ h1: title, '#note': note, a: retry })[sel] || {}
+    };
+    const ctx = vm.createContext({ window, document, location, URLSearchParams,
+      localStorage: { getItem: key => key === 'luoyun-theme' ? 'dark' : null } });
+    for (const script of scripts) vm.runInContext(script, ctx);
+    assert.equal(document.documentElement.dataset.theme || 'dark', theme);
+    window.emit('online');
+    assert.equal(title.textContent, '網路已恢復');
+    assert.equal(reloads, 0);
+    window.emit('offline');
+    assert.equal(title.textContent, '宗門暫時未連線');
+    assert.equal(retry.href, location.href);
+    retry.emit('click', { preventDefault() {} });
+    assert.equal(reloads, 1);
+  }
+});
+
 test('service worker 只保留離線頁與圖示，API、寫入及外站請求不攔截', async () => {
   const self = new Target(), deleted = [], cached = [], offline = { redirected: true, text: async () => '<h1>宗門暫時未連線</h1>' };
   self.location = { origin: 'https://club.test' }; self.clients = { claim: async () => {} };
