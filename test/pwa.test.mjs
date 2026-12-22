@@ -161,10 +161,10 @@ test('主程式的更新保護涵蓋未儲存表單、開啟的視窗與正在�
 });
 
 test('service worker 只保留離線頁與圖示，API、寫入及外站請求不攔截', async () => {
-  const self = new Target(), deleted = [], cached = [], offline = { offline: true };
+  const self = new Target(), deleted = [], cached = [], offline = { redirected: true, text: async () => '<h1>宗門暫時未連線</h1>' };
   self.location = { origin: 'https://club.test' }; self.clients = { claim: async () => {} };
   let skips = 0; self.skipWaiting = async () => { skips++; };
-  const caches = { open: async () => ({ addAll: async urls => cached.push(...urls), match: async () => offline }),
+  const caches = { open: async () => ({ addAll: async urls => cached.push(...urls), match: async path => path === '/offline.html' ? offline : undefined }),
     keys: async () => ['luoyun-offline-old', 'luoyun-offline-v2', 'other-app-cache'], delete: async key => { deleted.push(key); } };
   vm.runInContext(sw.replace('__LUOYUN_VERSION__', 'v2'), vm.createContext({ self, caches, URL, Response,
     fetch: async (_request, options) => {
@@ -184,6 +184,9 @@ test('service worker 只保留離線頁與圖示，API、寫入及外站請求�
     self.emit('fetch', { request, respondWith: () => assert.fail('不可攔截資料請求') });
   }
   self.emit('fetch', { request: { url: 'https://club.test/console.html', method: 'GET', mode: 'navigate' }, respondWith: waitUntil });
-  assert.equal(await promise, offline);
+  const fallback = await promise;
+  assert.equal(fallback.redirected, false);
+  assert.equal(fallback.headers.get('Content-Type'), 'text/html; charset=utf-8');
+  assert.equal(await fallback.text(), await offline.text());
   self.emit('message', { data: { type: 'SKIP_WAITING' }, waitUntil }); await promise; assert.equal(skips, 1);
 });

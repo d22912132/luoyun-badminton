@@ -34,6 +34,11 @@ self.addEventListener('fetch', event => {
   // 導覽先向伺服器重新驗證；同版 console.html 可沿用瀏覽器的 HTTP 快取。
   event.respondWith(fetch(event.request, { cache: 'no-cache' }).catch(async () => {
     const cache = await caches.open(CACHE);
-    return (await cache.match('/offline.html')) || Response.error();
+    const page = await cache.match('/offline.html');
+    if (!page) return Response.error();
+    // Cloudflare 會將 /offline.html 轉到 /offline。導覽不能直接使用帶有轉址紀錄的回應。
+    return new Response(await page.text(), {
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }
+    });
   }));
 });

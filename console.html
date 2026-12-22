@@ -1396,14 +1396,22 @@
   .event-card-header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px}
   .event-card-title-group{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;min-width:0}
   .event-title{font-size:22px;line-height:1.3;font-weight:700;overflow-wrap:anywhere;text-wrap:balance;color:var(--text-1)}
-  .event-state{font-weight:600;white-space:nowrap}
+  .event-state{
+    justify-self:start;display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap;
+    padding:1px 9px;border-radius:999px;background:color-mix(in srgb,currentColor 9%,transparent)
+  }
+  .event-state::before{content:"";width:7px;height:2px;background:currentColor;border-radius:2px}
+  .event-state.has-seats::before{height:7px;border-radius:50%}
+  .event-card-meta>div,.event-summary-meta>div{font-weight:600;color:var(--mist-1)}
+  .event-card-meta svg,.event-summary-meta svg{color:var(--mist-2)}
   .event-card-meta,.event-summary-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:10px}
   .event-card-meta .meta-venue>span,.event-summary-meta .meta-venue>span{white-space:normal;overflow-wrap:anywhere}
-  .event-tally{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 16px;margin:12px 0 7px;font-weight:500}
-  .event-tally>span:first-child{font-weight:700}
+  .event-tally{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 16px;margin:12px 0 7px;font-weight:600}
+  .event-tally>span:first-child{font-weight:700;font-size:1.07em}
   .event-tally>span:last-child:nth-child(4){margin-inline-start:auto}
   .event-card-actions{display:flex;gap:6px;align-items:center;padding:0 12px 8px}
-  .event-card-actions .btn{min-height:44px;color:var(--jade-100);font-weight:600}
+  .event-card-actions .btn{min-height:44px;color:var(--jade-100);font-weight:700}
+  html .event-card-actions .btn-soft{background:var(--accent-soft);border-color:var(--accent-line)}
   .event-card-actions .event-pass{color:var(--gold);margin-inline-start:auto;background:color-mix(in srgb,var(--gold) 9%,transparent)}
   .event-pass svg,.header-qr svg{transform-origin:50% 0}
   .event-open:active .event-title{color:var(--accent)}
@@ -1512,13 +1520,12 @@
     .event-toolbar-actions{gap:3px}
     .event-open,.event-summary.core{padding-inline:12px}
     .event-title,.event-summary h2{font-size:18px}
-    .event-tally{gap:3px 8px;font-size:12px}
+    .event-tally{gap:3px 7px;font-size:13px}
     .event-summary .event-deadlines{font-size:12px}
     .event-summary-meta{gap:3px 8px}
     .roster-filter .btn{font-size:12px}
     .event-attendance-count{gap:5px}
     .event-attendance-count .full-stamp{padding-inline:4px;letter-spacing:.04em}
-    .roster-card.is-readonly .roster-identity .tier{padding:0 2px;border:0;background:none;min-height:20px}
     .roster-card.is-readonly .roster-identity{column-gap:4px}
     .roster-card.is-editable .seg>button{padding-inline:3px}
     .roster-card.is-editable .roster-status-wrap{grid-column:1/-1}
@@ -1563,16 +1570,107 @@
     .seg-tabs>button[aria-pressed=true],.header-secondary .fx-setting-options>button[aria-pressed=true]{background:transparent;box-shadow:none;border-color:transparent}
   }
 
-  .fortune-reading{display:flex;align-items:center;gap:24px;max-width:360px;margin:0 auto;padding:14px 8px 22px}
+  /* 橫向時讓帳密並排，長老可直接確認保持登入選項。 */
+  @media(orientation:landscape) and (max-height:500px) and (min-width:520px){
+    .login-modal,.fortune-modal{max-height:calc(100dvh - 16px);max-width:600px}
+    :is(.login-modal,.fortune-modal) .modal-header{padding:5px 16px;align-items:center}
+    :is(.login-modal,.fortune-modal) .modal-header>div{display:flex;align-items:center;gap:12px}
+    :is(.login-modal,.fortune-modal) .modal-header p{margin:0;font-size:13px}
+    :is(.login-modal,.fortune-modal) .modal-body{padding:10px 16px}
+    :is(.login-modal,.fortune-modal) .modal-footer{padding:6px 16px}
+    .login-modal form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+    .login-modal form>div{gap:4px;min-width:0}
+    .login-modal form>label{grid-column:1/-1}
+    .login-modal .form-control{padding:9px 10px;min-height:44px}
+    .login-modal .inlay{margin-top:4px;padding:6px 10px}
+    .fortune-modal .fortune-reading{padding-block:2px}
+  }
+  @media(orientation:landscape) and (max-height:300px){
+    .login-modal,.fortune-modal{overflow-y:auto}
+    :is(.login-modal,.fortune-modal) .modal-body{flex:none;overflow:visible}
+  }
+
+  .calendar-source{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px}
+  .calendar-focus .btn{min-height:44px;font-size:13px}
+  .calendar-day.has-events:not(.is-selected){
+    background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--surface-end);
+    outline:1px solid var(--accent-line);outline-offset:-1px
+  }
+  .calendar-day.has-events .calendar-number{font-weight:700}
+  @media(max-width:640px){
+    .calendar-day{min-height:48px;padding:3px 0;text-align:center}
+    .calendar-day.has-events{min-height:56px}
+    .calendar-day.has-multiple-events{min-height:96px}
+    .calendar-day.has-events .calendar-event{min-height:44px}
+    .calendar-day.has-multiple-events .calendar-event:first-child{padding-top:24px}
+    .calendar-day:has(button.calendar-number).has-events{min-height:88px}
+    .calendar-day:has(button.calendar-number).has-multiple-events{min-height:132px}
+    .calendar-day:has(button.calendar-number){padding:0}
+    .calendar-number{margin-inline:auto}
+    button.calendar-number{width:100%;height:44px;border-radius:12px}
+    button.calendar-number~.calendar-day-events{top:44px}
+    button.calendar-number~.calendar-day-events .calendar-event:first-child{padding-top:4px}
+    .calendar-day .calendar-event-dot{width:10px;height:10px;box-shadow:0 0 0 4px var(--accent-soft)}
+    .calendar-day.has-multiple-events .calendar-event+.calendar-event{box-shadow:inset 0 1px var(--accent-line)}
+    .calendar-focus{gap:4px 8px}
+  }
+  @media(max-width:349px){
+    .trial-calendar{margin-inline:clamp(-14px,calc(50vw - 174px),0px)}
+  }
+
+  /* 姓名可完整換行，境界與狀態各自對齊。 */
+  @media(max-width:640px){
+    .roster-card .roster-identity{display:grid;grid-template-columns:minmax(0,1fr) 84px;align-items:center;row-gap:2px}
+    .roster-card .roster-identity .roster-name{min-width:0;white-space:normal;word-break:break-all;text-wrap:balance;line-height:1.35}
+    .roster-card.is-readonly .roster-identity .tier{padding:0 2px;min-height:17px;background:none;border:0;font-size:12px}
+    .roster-identity .level-badge-wrap{justify-self:end}
+    .roster-identity :is(.office-badge,.tier){grid-column:1/-1;justify-self:start;max-width:100%}
+    .roster-card.is-readonly .roster-status-wrap{min-width:58px}
+  }
+  @media(max-width:359px){
+    .roster-card.is-readonly{padding-inline:7px;column-gap:5px;grid-template-columns:15px 28px minmax(0,1fr) auto}
+    .roster-card.is-readonly>span:nth-child(2){width:28px;height:28px}
+    .roster-card.is-readonly .roster-identity{grid-template-columns:minmax(0,1fr) 73px}
+    .roster-card.is-readonly .level-badge{gap:3px;padding-inline:6px 4px;letter-spacing:0}
+    .roster-card.is-readonly .roster-name{font:600 15px/1.35 'Times New Roman','Noto Serif TC',serif;letter-spacing:0}
+  }
+
+  .fortune-reading{position:relative;isolation:isolate;display:flex;align-items:center;gap:24px;max-width:360px;margin:0 auto;padding:14px 8px 22px}
   .fortune-reading p{line-height:1.95;text-wrap:pretty}
   .fortune-slip{
     position:relative;flex-shrink:0;writing-mode:vertical-rl;letter-spacing:.22em;
-    padding:26px 14px 16px;font-size:21px;font-weight:700;color:var(--jade-100);
+    padding:26px 14px 24px;font-size:21px;font-weight:700;color:var(--jade-100);
     background:linear-gradient(115deg,var(--accent-soft),var(--surface-start),var(--accent-soft));
     border:1px solid var(--frame-edge);border-radius:26px 26px 10px 10px;
-    outline:1px solid var(--accent-line);outline-offset:-6px;box-shadow:var(--shadow-card)
+    outline:1px solid var(--frame-edge);outline-offset:-6px;box-shadow:var(--shadow-card)
   }
   .fortune-slip::before{content:"";position:absolute;top:10px;left:50%;transform:translateX(-50%);width:7px;height:7px;background:var(--gold);border-radius:50%}
+  .fortune-slip::after{
+    content:"";position:absolute;left:50%;bottom:9px;width:6px;height:6px;
+    border:1px solid var(--gold);transform:translateX(-50%) rotate(45deg);
+    box-shadow:5px -5px 0 -2px var(--gold),-5px 5px 0 -2px var(--gold)
+  }
+  .fortune-reading::before,.fortune-reading::after{
+    content:"";position:absolute;pointer-events:none;z-index:-1;inset:0;border-radius:50%
+  }
+  .fortune-reading::before{
+    background:radial-gradient(ellipse at 16% 48%,var(--accent-line),transparent 54%),
+      radial-gradient(ellipse at 29% 52%,color-mix(in srgb,var(--gold) 9%,transparent),transparent 57%)
+  }
+  html[data-theme="light"] .fortune-reading::before{
+    background:radial-gradient(ellipse 32% 40% at 18% 36%,var(--accent-line),transparent),
+      radial-gradient(ellipse 58% 25% at 32% 64%,var(--accent-soft),transparent);
+    filter:blur(4px)
+  }
+  .fortune-reading::after{opacity:0;inset:50% auto auto 12%;width:3px;height:3px;background:var(--gold);
+    box-shadow:18px -48px 3px var(--gold),-29px -20px 1px var(--gold),39px 13px 2px var(--gold),-12px 36px 2px var(--gold),26px 53px 2px var(--gold)}
+  .fortune-text{white-space:pre-line;user-select:text;-webkit-user-select:text}
+  @keyframes draw-slip{0%{opacity:0;transform:scale(1.8) rotate(-22deg)}35%{opacity:1}100%{opacity:0;transform:scale(.3) rotate(32deg)}}
+  @keyframes ink-bloom{from{opacity:.15;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
+  @media(prefers-reduced-motion:no-preference){
+    html[data-fx="full"] .fortune-reading::after{animation:draw-slip 950ms ease-out both}
+    html[data-fx="full"] .fortune-reading::before{transform-origin:14% 50%;animation:ink-bloom 950ms ease-out both}
+  }
   .theme-mist{position:fixed;inset:0;z-index:48;opacity:0;pointer-events:none;
     background:radial-gradient(ellipse at 25% 42%,var(--bar-solid),transparent 65%),radial-gradient(ellipse at 85% 60%,var(--surface-start),transparent 55%)}
   @media(prefers-reduced-motion:no-preference){
@@ -2996,6 +3094,13 @@
     var members = state.members || [], events = state.events || [], venues = state.venues || [], intents = state.intents || [], admins = state.admins || [];
     var isAdmin = !!me, isSuper = !!(me && me.superAdmin), dbx = true;
 
+    // 僅同步原本就指定主題的連結，保留活動、篩選與瀏覽紀錄。
+    function syncThemeUrl(theme) {
+      var url = new URL(location.href);
+      if (!url.searchParams.has('theme') || url.searchParams.get('theme') === theme) return;
+      url.searchParams.set('theme', theme);
+      history.replaceState(history.state, '', url.href);
+    }
     function toggleTheme() {
       var next = theme === 'dark' ? 'light' : 'dark';
       document.documentElement.dataset.theme = next;
@@ -3008,6 +3113,8 @@
         }
       }
       try { localStorage.setItem('luoyun-theme', next); } catch (e) {}
+      syncThemeUrl(next);
+      routeUrl.current = location.href;
       setTheme(next);
     }
 
@@ -3093,6 +3200,7 @@
       history.scrollRestoration = 'manual';
       function onPop() {
         rememberPosition();
+        syncThemeUrl(document.documentElement.dataset.theme);
         if (unsavedRef.current) {
           var targetUrl = location.href, target = readRoute();
           history.pushState(null, '', routeUrl.current);
@@ -3987,7 +4095,8 @@
     var officialByDate = {}; official.forEach(function (d) { officialByDate[d.date] = d; });
     var eventsByDate = {}; p.events.forEach(function (ev) { if (ev.date) (eventsByDate[ev.date] || (eventsByDate[ev.date] = [])).push(ev); });
     var first = new Date(year, month - 1, 1), count = new Date(year, month, 0).getDate(), offset = first.getDay(), cells = [];
-    for (var i = 0; i < 42; i++) {
+    var cellCount = Math.ceil((offset + count) / 7) * 7;
+    for (var i = 0; i < cellCount; i++) {
       var day = i - offset + 1, valid = day >= 1 && day <= count, iso = valid ? year + '-' + pad2(month) + '-' + pad2(day) : '', d = valid ? new Date(year, month - 1, day) : null;
       var info = officialByDate[iso], evs = eventsByDate[iso] || [], weekend = valid && (d.getDay() === 0 || d.getDay() === 6), holiday = info && info.isHoliday, isSel = valid && selectedDate === iso;
       cells.push(D('calendar-day' + (!valid ? ' is-out' : '') + (weekend ? ' is-weekend' : '') + (holiday ? ' is-holiday' : '') + (iso === todayKey() ? ' is-today' : '') + (isSel ? ' is-selected' : '') + (evs.length ? ' has-events' : '') + (evs.length > 1 ? ' has-multiple-events' : '') + (valid ? ' cursor-pointer' : ''),
@@ -4014,7 +4123,7 @@
     focus.sort(function (a, b) { return a.date.localeCompare(b.date) || (a.event ? -1 : 1); });
     var visibleFocus = selectedDate ? focus.filter(function (item) { return item.date === selectedDate; }) : focus;
 
-    return D('bezel mb-6',
+    return D('trial-calendar bezel mb-6',
       D('core surface overflow-hidden',
         D('flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5',
           D('flex min-w-0 items-center gap-3',
@@ -4038,12 +4147,12 @@
           D('calendar-grid', ['日','一','二','三','四','五','六'].map(function (w) { return D('calendar-weekday', { key: w }, w); }).concat(cells)),
           D('border-t border-[var(--hair)] px-4 py-4 sm:px-5',
             D('mb-3 flex flex-wrap items-center justify-between gap-3',
-              D('flex items-center gap-2',
+              D('calendar-focus flex flex-wrap items-center gap-2',
                 E('p', { className: 'disp text-[13px] font-semibold ' + T1 }, selectedDate ? (Number(selectedDate.slice(5, 7)) + '月' + Number(selectedDate.slice(8, 10)) + '日 試煉與節日') : (month + '月重點')),
                 selectedDate ? E('button', { type: 'button', onClick: function () { setSelectedDate(''); }, className: 'btn rounded-full border border-[var(--hair)] px-2.5 py-0.5 text-[11px] ' + JADE }, '顯示全月') : null,
                 selectedDate ? E('button', { type: 'button', onClick: function () { p.setModal({ type: 'gateQr', date: selectedDate }); }, className: 'btn inline-flex items-center gap-1 rounded-full border border-[rgba(201,169,97,.35)] bg-[rgba(201,169,97,.08)] px-2.5 py-0.5 text-[11px] ' + GOLD }, E(Icon, { name: 'QrCode', size: 14 }), '此日門禁碼') : null,
                 selectedDate && p.isAdmin ? E('button', { type: 'button', onClick: function () { createAt(selectedDate); }, className: 'btn rounded-full border border-[rgba(201,169,97,.35)] px-2.5 py-0.5 text-[11px] ' + GOLD }, '+ 在此日開壇') : null),
-              E('a', { href: 'https://data.gov.tw/dataset/14718', target: '_blank', rel: 'noopener noreferrer', className: 'type-caption underline underline-offset-4 ' + T3 }, '行政院資料來源')),
+              E('a', { href: 'https://data.gov.tw/dataset/14718', target: '_blank', rel: 'noopener noreferrer', className: 'calendar-source type-caption underline underline-offset-4 ' + T3 }, '行政院資料來源')),
             visibleFocus.length ? D('grid gap-2 sm:grid-cols-2', visibleFocus.map(function (item, index) {
               return E(item.event ? 'button' : 'div', { key: item.date + '-' + index, type: item.event ? 'button' : undefined, onClick: item.event ? function () { p.setOpenEventId(item.event.id); } : undefined, className: 'flex min-w-0 items-center gap-3 rounded-xl inlay px-3 py-2.5 text-left' },
                 E('span', { className: 'disp num shrink-0 type-caption ' + (item.event ? JADE : GOLD) }, Number(item.date.slice(5, 7)) + '/' + Number(item.date.slice(8, 10))),
@@ -4157,7 +4266,7 @@
           E(DateSeal, { text: ev.dateText, date: ev.date }),
           D('event-card-title-group',
             S('event-title disp brush', ev.title),
-            S('event-state type-meta ' + status.tone, status.label)),
+            S('event-state type-meta ' + status.tone + (status.closed === false ? ' has-seats' : ''), status.label)),
           E(Icon, { name: 'ChevronRight', size: 16, className: T3 })),
         D('event-card-meta',
           metaLine('Clock', ev.startTime + '–' + ev.endTime),
@@ -4170,7 +4279,7 @@
           over ? S(CIN, '超出 ' + (going - cap) + ' 人') : null),
         flow(going, cap, true)),
       D('event-card-actions',
-        E(Btn, { variant: 'ghost', size: 'sm', icon: 'Users', ariaLabel: '查看名單：' + ev.title,
+        E(Btn, { variant: 'soft', size: 'sm', icon: 'Users', ariaLabel: '查看名單：' + ev.title,
           onClick: function () { p.setOpenEventId(ev.id, true); } }, '查看名單'),
         gateQrOf(ev, p.venues) ? E(Btn, { variant: 'ghost', size: 'sm', icon: 'QrCode',
           className: 'event-pass', ariaLabel: '門禁玉令：' + ev.title,
@@ -6925,10 +7034,31 @@
     ];
     var day = todayKey();
     var slip = slips[Math.floor(Date.parse(day) / 86400000) % slips.length];
-    return E(Modal, { title: '每日靈籤', sub: day, onClose: p.close, className: 'fortune-modal' },
+    var message = '落雲宗羽球團・每日靈籤 ' + day + '\n【' + slip[0] + '】' + slip[1];
+    var note = useState(''), setNote = note[1];
+    async function copySlip() {
+      var ok = await copyText(message);
+      setNote(ok ? 'copied' : 'manual');
+      return ok;
+    }
+    async function shareSlip() {
+      setNote('');
+      try { await navigator.share({ title: '落雲宗・每日靈籤', text: message }); }
+      catch (err) {
+        if (err.name !== 'AbortError') setNote('failed');
+      }
+    }
+    return E(Modal, { title: '每日靈籤', sub: day, onClose: p.close, className: 'fortune-modal',
+      footer: [
+        E(Btn, { key: 'copy', variant: 'outline', size: 'sm', icon: 'Copy', copyFeedback: true, onClick: copySlip }, '複製籤文'),
+        typeof navigator.share === 'function' ? E(Btn, { key: 'share', variant: 'primary', size: 'sm', icon: 'Share2', onClick: shareSlip }, '分享籤文') : null
+      ] },
       D('fortune-reading',
         S('fortune-slip disp', slip[0]),
-        E('p', { className: 'type-body ' + T2 }, slip[1])));
+        E('p', { className: 'type-body ' + T2 }, slip[1])),
+      E('div', { role: 'status', className: 'type-meta text-center ' + T2 },
+        { copied: '籤文已複製', manual: '請長按下方籤文複製', failed: '無法開啟分享選單，請改用複製籤文。' }[note[0]]),
+      note[0] === 'manual' ? E('p', { className: 'fortune-text' }, message) : null);
   }
 
   function Modals(p) {
@@ -6980,6 +7110,7 @@
     }
     return E(Modal, {
       title: p.needsSetup ? '建立掌門帳號' : '入殿', sub: '異動皆記於你名下', onClose: p.close,
+      className: p.needsSetup ? '' : 'login-modal',
       initialSelector: 'input[name="account"]',
       footer: [
         E(Btn, { key: 'c', variant: 'ghost', onClick: p.close }, '取消'),
@@ -7007,7 +7138,7 @@
         }), '在此裝置保持登入 30 天')),
       D('mt-5 flex items-start gap-3 rounded-2xl inlay px-4 py-3.5 text-[12.5px] leading-relaxed ' + T2,
         E(Icon, { name: 'Info', size: 14, className: 'mt-0.5 ' + T3 }),
-        S('', '沒有身分請找掌門在「掌門殿 → 長老名冊」幫你冊封一組。')));
+        S('', '沒有帳號？請洽掌門開通。')));
   }
 
   function GenderPick(props) {

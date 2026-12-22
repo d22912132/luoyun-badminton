@@ -4,6 +4,46 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const html=readFileSync(new URL('../console.html',import.meta.url),'utf8');
 
+test('手動切換同步指定的主題，保留活動、歷史分類與雜湊，不新增歷史紀錄',()=>{
+  const location={href:'https://club.test/console.html?theme=light&event=e1&list=history#roster'};
+  let calls=0;
+  const history={state:{test:1},replaceState(state,_,url){assert.equal(state,this.state);location.href=url;calls++;}};
+  const ctx=vm.createContext({location,history,URL});
+  vm.runInContext(html.slice(html.indexOf('    function syncThemeUrl('),html.indexOf('    function toggleTheme(')),ctx);
+  ctx.syncThemeUrl('dark');
+  assert.equal(location.href,'https://club.test/console.html?theme=dark&event=e1&list=history#roster');
+  ctx.syncThemeUrl('dark');
+  location.href='https://club.test/console.html';
+  ctx.syncThemeUrl('light');
+  assert.equal(calls,1);
+});
+
+test('每日靈籤只分享當日籤文，取消不顯示錯誤，沒有系統分享時仍可複製',async()=>{
+  let note, copied, shared;
+  const E=(tag,props,...children)=>({tag,props,children});
+  const ctx=vm.createContext({
+    E,D:()=>null,S:()=>null,Modal:'Modal',Btn:'Btn',T2:'',todayKey:()=> '2026-12-22',
+    useState:()=>[note,v=>{note=v;}],copyText:async text=>{copied=text;return true;},
+    navigator:{share:async data=>{shared=data;}}
+  });
+  vm.runInContext(html.slice(html.indexOf('  function DailyFortune('),html.indexOf('  function Modals(')),ctx);
+  const actions=()=>ctx.DailyFortune({}).props.footer.filter(Boolean);
+  const share=actions()[1].props.onClick;
+  await share();
+  assert.match(shared.text,/^落雲宗羽球團・每日靈籤 2026-12-22\n【.+】.+$/);
+  assert.deepEqual(Object.keys(shared).sort(),['text','title']);
+  ctx.navigator.share=async()=>{throw {name:'AbortError'};};
+  await share();assert.equal(note,'');
+  ctx.navigator.share=async()=>{throw new Error('unavailable');};
+  await share();assert.equal(note,'failed');
+  delete ctx.navigator.share;
+  assert.equal(actions().length,1);
+  assert.equal(await actions()[0].props.onClick(),true);
+  assert.equal(copied,shared.text);
+  ctx.copyText=async()=>false;
+  await actions()[0].props.onClick();assert.equal(note,'manual');
+});
+
 test('第四輪版面調整的頁面腳本可完整解析',()=>{
   for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)){
     if(!/\bsrc=|application\/json|importmap/.test(m[1]))new vm.Script(m[2]);
@@ -252,6 +292,8 @@ test('未開團日期提供原生按鈕、可切換選取狀態，保留活動�
   const render=()=>{cursor=0;return flatten(ctx.TrialCalendar({p}));};
   let nodes=render();nodes.find(n=>n.tag==='Btn'&&n.children.includes('展開')).props.onClick();
   nodes=render();
+  const gridSize=()=>nodes.filter(n=>n.props?.className?.split(' ')[0]==='calendar-day').length;
+  assert.equal(gridSize(),35);
   const dateButton=(list,date)=>list.find(n=>n.tag==='button'&&n.props.className==='calendar-day-select'&&n.props['aria-label'].startsWith(date));
   assert.equal(nodes.filter(n=>n.props?.className==='calendar-day-select').length,30);
   let day=dateButton(nodes,'2026-12-24');
@@ -270,4 +312,7 @@ test('未開團日期提供原生按鈕、可切換選取狀態，保留活動�
   p.isAdmin=true;nodes=render();assert.equal(nodes.some(n=>n.props?.className==='calendar-day-select'),false);
   nodes.find(n=>n.props?.['aria-label']==='2026-12-24 建立活動').props.onClick({stopPropagation(){}});
   assert.equal(modal.type,'event');assert.equal(modal.prefillDate,'2026-12-24');
+  for(const [month,size] of [['2026-02',28],['2026-08',42]]){
+    values=[];p.view.month=month;nodes=render();assert.equal(gridSize(),size);
+  }
 });
