@@ -3267,6 +3267,14 @@
     var members = state.members || [], events = state.events || [], venues = state.venues || [], intents = state.intents || [], admins = state.admins || [];
     var isAdmin = !!me, isSuper = !!(me && me.superAdmin), dbx = true;
 
+    /* 傳訊符的門禁連結（?gate=1）：活動資料一到就直接出示這場的門禁圖。
+       連線失敗會等下次輪詢成功再開；活動已結束就停在活動頁，不出示過期的碼。 */
+    var gateLink = useRef(/[?&]gate=1(?:&|$)/.test(location.search));
+    useEffect(function () {
+      var ev = gateLink.current && events.find(function (x) { return x.id === route.event && !eventEnded(x); });
+      if (ev) { gateLink.current = false; setModal({ type: 'gateQr', ev: ev }); }
+    }, [state]);
+
     // 僅同步原本就指定主題的連結，保留活動、篩選與瀏覽紀錄。
     function syncThemeUrl(theme) {
       var url = new URL(location.href);
@@ -3355,6 +3363,7 @@
       if (next.tab === 'events') url.searchParams.delete('tab'); else url.searchParams.set('tab', next.tab);
       if (next.event) url.searchParams.set('event', next.event); else url.searchParams.delete('event');
       if (next.list === 'upcoming') url.searchParams.delete('list'); else url.searchParams.set('list', next.list);
+      url.searchParams.delete('gate'); gateLink.current = false;
       if (url.href !== location.href) history[replace ? 'replaceState' : 'pushState'](null, '', url.href);
       routeUrl.current = url.href; routeRef.current = next; latestRoute.current = next;
       unsavedRef.current = false; setModal(null);
@@ -4546,7 +4555,9 @@
       L.push('ℹ️ 名單異動請聯絡管理員');
       if (ev.signupDeadline) L.push('報名截止：' + ev.signupDeadline.replace('T', ' ') + '（台灣時間）');
       if (ev.cancellationDeadline) L.push('免費取消期限：' + ev.cancellationDeadline.replace('T', ' ') + '（台灣時間）');
-      L.push('活動連結：' + location.origin + '/console.html?event=' + encodeURIComponent(ev.id));
+      var link = location.origin + '/console.html?event=' + encodeURIComponent(ev.id);
+      L.push('活動連結：' + link);
+      L.push('門禁連結（點開直接出示 QR）：' + link + '&gate=1');
       var ns = notesOf(ev);
       if (ns.length) {
         L.push(''); L.push('ℹ️ 補充事項');
@@ -6769,7 +6780,7 @@
         qrData ? D('gate-qr-info mt-2 flex items-center gap-2 text-center text-xs ' + (fullBright ? 'text-gray-700' : T3),
           S('gate-qr-date disp', '通行日期 ' + effectiveDate),
           E(Icon, { name: 'Info', size: 14, className: 'shrink-0 text-[var(--gold)]' }),
-          S('', standalone ? ('此為指定日期（' + effectiveDate + '）公式連續推算之門禁 QR，請對準球館閘門條碼機掃描入場。') : autoQr ? ('此為球館 ' + DEFAULT_GATE_QR_MONTH.replace('-', ' 年 ') + ' 月公用門禁碼，不需上傳（跨月亦支援線性同餘公式連續推算）；請對準球館閘門條碼機掃描入場。') : '此活動使用自訂門禁 QR，請對準球館閘門條碼機掃描入場。')) : null
+          S('', standalone ? ('此為指定日期（' + effectiveDate + '）公式連續推算之門禁 QR，請對準球館閘門條碼機掃描入場。') : autoQr ? ('此為依公式推算的球館 ' + (monthOfEvent(ev) || todayKey().slice(0, 7)).replace('-', ' 年 ') + ' 月公用門禁碼，不需上傳；請對準球館閘門條碼機掃描入場。') : '此活動使用自訂門禁 QR，請對準球館閘門條碼機掃描入場。')) : null
       ));
   }
 

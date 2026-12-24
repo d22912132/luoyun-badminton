@@ -257,6 +257,25 @@ test('補充事項保留問號、網址與查詢參數，只依換行或分隔�
   }
 });
 
+test('門禁連結等活動資料到齊才出示這場的 QR，只開一次，已結束或一般活動連結不開', () => {
+  const start = html.indexOf('    var gateLink = useRef(');
+  const source = html.slice(start, html.indexOf('    }, [state]);', start) + '    }, [state]);'.length);
+  function open(search, id = 'e1') {
+    const opened = []; let effect;
+    const ctx = vm.createContext({ location: { search }, route: { event: id }, events: [], state: {},
+      useRef: current => ({ current }), useEffect: fn => { effect = fn; },
+      eventEnded: ev => ev.ended, setModal: value => opened.push(value) });
+    vm.runInContext(source, ctx);
+    return { opened, load(events) { ctx.events = events; effect(); } };
+  }
+  const link = open('?event=e1&gate=1');
+  link.load([]); assert.equal(link.opened.length, 0);
+  link.load([{ id: 'e2' }, { id: 'e1' }]); link.load([{ id: 'e1' }]);
+  assert.equal(link.opened.length, 1); assert.equal(link.opened[0].type, 'gateQr'); assert.equal(link.opened[0].ev.id, 'e1');
+  const ended = open('?event=e1&gate=1'); ended.load([{ id: 'e1', ended: true }]); assert.equal(ended.opened.length, 0);
+  const plain = open('?event=e1'); plain.load([{ id: 'e1' }]); assert.equal(plain.opened.length, 0);
+});
+
 test('活動頁與傳訊符的舊取消備註跟隨專用期限，保留費用提醒及原始資料', () => {
   for (const file of ['console.html', 'index.html']) {
     const source = readFileSync(new URL('../' + file, import.meta.url), 'utf8');

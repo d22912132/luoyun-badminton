@@ -286,6 +286,8 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
   assert.ok(nodes.some(n=>n.children?.includes('符合 1–1／1 人')));
   button(nodes,'生成傳訊符').props.onClick();
   assert.equal(modal.type,'line');assert.ok(modal.text.includes('道友0'));assert.ok(modal.text.includes('Needle道友'));
+  assert.match(modal.text,/^活動連結：https:\/\/example\.test\/console\.html\?event=e1$/m);
+  assert.match(modal.text,/^門禁連結（點開直接出示 QR）：https:\/\/example\.test\/console\.html\?event=e1&gate=1$/m);
   nodes.find(n=>n.tag==='button'&&n.children.includes('入陣 25')).props.onClick();
   nodes=render();assert.equal(rows(nodes).length,0);assert.equal(nodes.find(n=>n.tag==='Empty').props.title,'找不到相符的道友');
   nodes.find(n=>n.tag==='button'&&n.children.includes('候補 1')).props.onClick();
