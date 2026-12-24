@@ -261,6 +261,8 @@ export function seed(snapshot) {
   return { members, events, venues, intents: [], admins: [], logs: [], version: 0, updatedAt: snapshot.generatedAt };
 }
 
+// 傳訊符的短網址：活動代號前 6 碼，尾字 g 直接出示門禁。已貼進 LINE 的連結要一直能用，格式不可更改。
+export const shortLink = /^\/([0-9a-f]{6})(g?)$/;
 export function createHandler({ db, initialState, setupToken, origin = '', secureCookies = false, readHtml }) {
   db.exec(`CREATE TABLE IF NOT EXISTS club (id INTEGER PRIMARY KEY CHECK(id=1), json TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS passwords (id TEXT PRIMARY KEY, hash TEXT NOT NULL);
@@ -537,6 +539,12 @@ export function createHandler({ db, initialState, setupToken, origin = '', secur
         // page remains available only as the animation source embedded by the console.
         if (path === '/' || path === '/index.html' || path === '/board.html' || path === '/court.html') {
           res.writeHead(307, { Location: '/console.html' }); return res.end();
+        }
+        const short = path.match(shortLink);
+        if (short) {
+          // 代號萬一重複，以較新的活動為準；查無活動也照轉，由頁面說明。
+          const id = getState().events.findLast(ev => ev.id.startsWith(short[1]))?.id || short[1];
+          res.writeHead(307, { Location: '/console.html?event=' + id + (short[2] && '&gate=1') }); return res.end();
         }
         const files = { '/rite.html': 'index.html', '/health': null };
         if (!Object.hasOwn(files, path)) reject('找不到頁面', 404);

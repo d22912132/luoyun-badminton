@@ -79,8 +79,8 @@ a:active{opacity:.85}
   const note = document.querySelector('#note');
   const initial = [title.textContent, note.textContent];
   const retry = document.querySelector('a');
-  // 離線提示由 service worker 在原網址提供，重載可保留活動與分類，無須儲存名單或網址。
-  if (location.pathname === '/console.html') {
+  // 離線提示由 service worker 在原網址提供，重載可保留活動、分類與傳訊符短網址，無須儲存名單或網址。
+  if (!location.pathname.startsWith('/offline')) {
     retry.href = location.href;
     retry.addEventListener('click', event => {
       event.preventDefault();

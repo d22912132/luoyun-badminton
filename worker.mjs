@@ -1,6 +1,6 @@
 import { isRiteVideo, riteVideoResponse } from './rite-video.mjs';
 import { DurableObject } from 'cloudflare:workers';
-import { createHandler, seed } from './club.mjs';
+import { createHandler, seed, shortLink } from './club.mjs';
 import { getOfficialCalendar, supportedCalendarYears } from './calendar.mjs';
 import indexHtml from './index.html';
 import consoleHtml from './console.html';
@@ -81,7 +81,7 @@ export default {
         return Response.json(await getOfficialCalendar(year), { headers: { 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' } });
       } catch (error) { return Response.json({ error: error.message }, { status: error.status || 502 }); }
     }
-    if (path.startsWith('/api/')) return env.CLUB.get(env.CLUB.idFromName('luoyun')).fetch(request);
+    if (path.startsWith('/api/') || shortLink.test(path)) return env.CLUB.get(env.CLUB.idFromName('luoyun')).fetch(request);
     if (path === '/health') return Response.json({ ok: true });
     if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405 });
     // 排位功能暫停公開，舊書籤一併導回佈告，保留程式與資料供後續開發。

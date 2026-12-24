@@ -501,3 +501,17 @@ test('門禁線性同餘公式命中全部 14 組歷史樣本，並支援 Base64
   assert.equal(grid.length, 29);
   assert.equal(grid[0].length, 29);
 });
+
+test('下載 .ics 每一行都是合法欄位，說明保留換行、標點與活動短網址', async () => {
+  let blob;
+  const ctx = vm.createContext({ Blob, location: { origin: 'https://example.test' }, downloadBlob: value => { blob = value; } });
+  vm.runInContext(html.match(/  function eventLink\(.*\r?\n/)[0]
+    + html.slice(html.indexOf('  function getEventDatesUTC('), html.indexOf('  function downloadBlob(')), ctx);
+  ctx.downloadIcs({ id: 'c3239431-e14c-434a-b0a0-bc8e6e5f8ac8', title: '補假, 羽球; 團', date: '2026-12-25', dateText: '12/25 (五)',
+    startTime: '09:00', endTime: '14:00', place: 'A,B 館', fee: 220, courts: 4 });
+  const lines = (await blob.text()).split('\r\n');
+  for (const line of lines) { assert.match(line, /^[A-Z-]+:/); assert.ok(!line.includes('\n'), line); }
+  assert.ok(lines.includes('SUMMARY:【落雲宗】補假\\, 羽球\\; 團')); assert.ok(lines.includes('LOCATION:A\\,B 館'));
+  const details = lines.find(line => line.startsWith('DESCRIPTION:')).slice(12).replace(/\\(.)/g, (_, c) => c === 'n' ? '\n' : c).split('\n');
+  assert.equal(details.length, 6); assert.equal(details[2], '地點：A,B 館'); assert.equal(details[5], '活動連結：https://example.test/c32394');
+});

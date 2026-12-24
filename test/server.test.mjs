@@ -47,6 +47,18 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal((await fetch(base + '/data/club.sqlite')).status, 404);
     assert.equal((await fetch(base + '/server.mjs')).status, 404);
   });
+  await t.test('前端產生的短網址轉到完整活動網址，尾字 g 直接出示門禁', async () => {
+    const source = readFileSync(new URL('../console.html', import.meta.url), 'utf8').match(/  function eventLink\(.*\r?\n/)[0];
+    const eventLink = new Function('location', source + 'return eventLink;')({ origin: base });
+    const go = async (url, method = 'GET') => { const res = await fetch(url, { method, redirect: 'manual' }); return [res.status, res.headers.get('location')]; };
+    for (const ev of (await request('/api/public', undefined, '')).body.events) {
+      assert.deepEqual(await go(eventLink(ev)), [307, '/console.html?event=' + ev.id]);
+      assert.deepEqual(await go(eventLink(ev, true), 'HEAD'), [307, '/console.html?event=' + ev.id + '&gate=1']);
+    }
+    assert.deepEqual(await go(base + '/000000g'), [307, '/console.html?event=000000&gate=1'], '查無活動也轉過去，由頁面說明');
+    for (const path of ['/c3239', '/c32394x', '/C32394', '/c32394/g']) assert.equal((await go(base + path))[0], 404, path);
+    assert.equal((await go(base + '/000000', 'POST'))[0], 405);
+  });
   await t.test('管理頁重新驗證回傳 304，敏感資料與版本檔維持禁止快取', async () => {
     const path = base + '/console.html?tab=members';
     const first = await fetch(path);

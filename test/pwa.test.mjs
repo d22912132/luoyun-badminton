@@ -163,9 +163,9 @@ test('主程式的更新保護涵蓋未儲存表單、開啟的視窗與正在�
 test('離線頁沿用主題、顯示連線狀態並在原活動網址重試', () => {
   const html = readFileSync(new URL('../public/offline.html', import.meta.url), 'utf8');
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
-  for (const [query, theme] of [['?theme=light&event=first', 'light'], ['?event=second&list=history', 'dark']]) {
+  for (const [path, theme] of [['/console.html?theme=light&event=first', 'light'], ['/console.html?event=second&list=history', 'dark'], ['/c32394g', 'dark']]) {
     let reloads = 0;
-    const location = new URL('https://club.test/console.html' + query + '#roster');
+    const location = new URL('https://club.test' + path + '#roster');
     location.reload = () => { reloads++; };
     const window = new Target(), title = new Element(), note = new Element(), retry = new Element();
     title.textContent = '宗門暫時未連線';

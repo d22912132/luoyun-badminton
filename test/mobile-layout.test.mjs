@@ -275,9 +275,9 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
     location:{origin:'https://example.test'},todayKey:()=>'2026-12-24',
     DateSeal:'DateSeal',Btn:'Btn',Icon:'Icon',RosterCard:'RosterCard',InfoRow:'InfoRow',RuleRows:'RuleRows',Empty:'Empty',
     JADE:'',GOLD:'',CIN:'',T1:'',T2:'',T3:'',SOFT_CARD:'',PER_COURT:7,INPUT:'',BTN:'',BTN_SIZE:{sm:''},BTN_VAR:{soft:'',outline:''}});
-  loadEventDetail(ctx);vm.runInContext(html.match(/  function eventDayQr\([^]*?\n  \}/)[0],ctx);
+  loadEventDetail(ctx);vm.runInContext(html.match(/  function eventLink\(.*\r?\n/)[0]+html.match(/  function eventDayQr\([^]*?\n  \}/)[0],ctx);
   const roster=Array.from({length:26},(_,i)=>({rid:String(i),nickname:i===25?'Needle道友':'道友'+i,status:i===25?'wait':'going',gender:'male'}));
-  const p={view:{},ev:{id:'e1',title:'驗收',dateText:'1/1',roster,courts:5},members:[],venues:[],isAdmin:true,setModal:value=>modal=value};
+  const p={view:{},ev:{id:'c3239431-e14c-434a-b0a0-bc8e6e5f8ac8',title:'驗收',dateText:'1/1',roster,courts:5},members:[],venues:[],isAdmin:true,setModal:value=>modal=value};
   const render=()=>{cursor=0;refCursor=0;return flatten(ctx.EventDetail(p));};
   const search=nodes=>nodes.find(n=>n.tag==='input');
   const rows=nodes=>nodes.filter(n=>n.tag==='RosterCard');
@@ -298,15 +298,15 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
   assert.ok(nodes.some(n=>n.children?.includes('符合 1–1／1 人')));
   button(nodes,'生成傳訊符').props.onClick();
   assert.equal(modal.type,'line');assert.ok(modal.text.includes('道友0'));assert.ok(modal.text.includes('Needle道友'));
-  assert.match(modal.text,/^活動連結：https:\/\/example\.test\/console\.html\?event=e1$/m);
-  assert.doesNotMatch(modal.text,/門禁連結/,'沒有門禁碼的場館不附門禁連結');
-  const gateLine=/^門禁連結（點開直接出示 QR）：https:\/\/example\.test\/console\.html\?event=e1&gate=1$/m;
+  assert.match(modal.text,/^活動頁：https:\/\/example\.test\/c32394$/m);
+  assert.doesNotMatch(modal.text,/門禁 QR/,'沒有門禁碼的場館不附門禁連結');
+  const gateLine=/^門禁 QR：https:\/\/example\.test\/c32394g$/m;
   ctx.gateQrOf=()=>'qr';button(nodes,'生成傳訊符').props.onClick();assert.match(modal.text,gateLine);
   ctx.gateQrOf=()=>'';
   Object.assign(p.ev,{date:'2027-01-01',place:'運動中心',gateQr:'自訂碼',gateQrFrom:'2027-01-01',gateQrDate:'2027-01-01'});
   button(nodes,'生成傳訊符').props.onClick();assert.match(modal.text,gateLine,'當天才生效的自訂碼照附');
   p.ev.gateQrFrom=p.ev.gateQrDate='2026-12-25';button(nodes,'生成傳訊符').props.onClick();
-  assert.doesNotMatch(modal.text,/門禁連結/,'活動當天已過期的自訂碼不附');
+  assert.doesNotMatch(modal.text,/門禁 QR/,'活動當天已過期的自訂碼不附');
   Object.assign(p.ev,{gateQr:'',venueId:'v9'});p.venues=[{id:'v9',gateQr:'場館碼',gateQrFrom:'2026-12-27',gateQrDate:'2027-01-01'}];
   button(nodes,'生成傳訊符').props.onClick();assert.match(modal.text,gateLine,'活動沒設自訂碼時，場館預設碼當天有效也附');
   p.venues=[];for(const key of ['date','place','venueId','gateQr','gateQrFrom','gateQrDate'])delete p.ev[key];

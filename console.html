@@ -2081,6 +2081,8 @@
     if (eventEnded(ev)) return { label: '已結束', tone: T3 };
     return deadlineInfo(ev.signupDeadline, going, cap);
   }
+  /* 傳到 LINE 的短網址：活動代號前 6 碼，尾字 g 直接出示門禁，由 club.mjs 的 shortLink 轉到完整網址 */
+  function eventLink(ev, gate) { return location.origin + '/' + String(ev.id || '').slice(0, 6) + (gate ? 'g' : ''); }
   function readRoute() {
     var q = new URLSearchParams(location.search), t = q.get('tab');
     if (t === 'admins' || t === 'logs') t = 'admin';
@@ -2174,7 +2176,7 @@
       '地點：' + (ev.place || ''),
       '費用：$' + (ev.fee || 0) + ' / 人',
       '場地：' + (ev.courts || 1) + ' 面場',
-      '活動連結：' + location.origin + '/console.html?event=' + encodeURIComponent(ev.id || '')
+      '活動連結：' + eventLink(ev)
     ].join('\n');
     var place = ev.place || '';
     var datesParam = times ? (times.startUTC + '/' + times.endUTC) : '';
@@ -2196,9 +2198,10 @@
       '地點：' + (ev.place || ''),
       '費用：$' + (ev.fee || 0) + ' / 人',
       '場地：' + (ev.courts || 1) + ' 面場',
-      '活動連結：' + location.origin + '/console.html?event=' + encodeURIComponent(ev.id || '')
+      '活動連結：' + eventLink(ev)
     ].join('\n');
-    var place = (ev.place || '').replace(/,/g, '\,');
+    /* 文字欄的反斜線、逗號、分號要跳脫，換行寫成 \n，否則行事曆讀不到說明，嚴格的會整份拒收 */
+    function esc(t) { return t.replace(/[\\,;]/g, '\\$&').replace(/\r?\n/g, '\\n'); }
     var ics = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
@@ -2210,9 +2213,9 @@
       'DTSTAMP:' + nowUtc,
       'DTSTART:' + times.startUTC,
       'DTEND:' + times.endUTC,
-      'SUMMARY:' + title,
-      'DESCRIPTION:' + details,
-      'LOCATION:' + place,
+      'SUMMARY:' + esc(title),
+      'DESCRIPTION:' + esc(details),
+      'LOCATION:' + esc(ev.place || ''),
       'STATUS:CONFIRMED',
       'END:VEVENT',
       'END:VCALENDAR'
@@ -4602,10 +4605,9 @@
       L.push('ℹ️ 名單異動請聯絡管理員');
       if (ev.signupDeadline) L.push('報名截止：' + ev.signupDeadline.replace('T', ' ') + '（台灣時間）');
       if (ev.cancellationDeadline) L.push('免費取消期限：' + ev.cancellationDeadline.replace('T', ' ') + '（台灣時間）');
-      var link = location.origin + '/console.html?event=' + encodeURIComponent(ev.id);
-      L.push('活動連結：' + link);
+      L.push('活動頁：' + eventLink(ev));
       /* 沒有門禁碼的場館不附，免得點開看到別館的碼；自訂碼看活動當天是否有效 */
-      if (eventDayQr(ev, p.venues) || gateQrOf(Object.assign({}, ev, { gateQr: '' }), p.venues)) L.push('門禁連結（點開直接出示 QR）：' + link + '&gate=1');
+      if (eventDayQr(ev, p.venues) || gateQrOf(Object.assign({}, ev, { gateQr: '' }), p.venues)) L.push('門禁 QR：' + eventLink(ev, true));
       var ns = notesOf(ev);
       if (ns.length) {
         L.push(''); L.push('ℹ️ 補充事項');
@@ -4649,7 +4651,7 @@
       scrollListBelowHeader(rosterListTop);
     }
     async function copyEventLink() {
-      var ok = await copyText(location.origin + '/console.html?event=' + encodeURIComponent(ev.id));
+      var ok = await copyText(eventLink(ev));
       p.flash(ok ? '活動連結已複製' : '複製失敗，請複製網址列連結', ok ? 'ok' : 'bad');
       return ok;
     }

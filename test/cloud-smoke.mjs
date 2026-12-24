@@ -57,6 +57,8 @@ assert.equal(publicEvent.publication, 'published');
 assert.equal(publicEvent.signupDeadline, row.signupDeadline);
 assert.equal(publicEvent.cancellationDeadline, row.cancellationDeadline);
 assert.ok(publicEvent.roster.some(r => r.nickname === '共編測試' && r.isMember === false));
+const short = await fetch(base + '/' + id.slice(0, 6) + 'g', { redirect: 'manual' });
+assert.equal(short.status, 307); assert.equal(short.headers.get('location'), '/console.html?event=' + id + '&gate=1');
 const onlyAdmin = state.admins[0];
 const demoted = await api('action', { action: 'saveAdmin', version: state.version, id: onlyAdmin.id, row: { ...onlyAdmin, superAdmin: false } });
 assert.equal(demoted.status, 400);
