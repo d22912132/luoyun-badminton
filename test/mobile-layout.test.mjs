@@ -272,7 +272,7 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
     useEffect:fn=>fn(),scrollListBelowHeader:ref=>scrolled=ref,resolveRoster:r=>r,capacityOf:()=>35,fillPct:()=>0,
     eventLabel:()=>({}),byGender:r=>r,gateQrOf:()=>'',notesOf:()=>[],rulesOf:()=>[],statusMeta:()=>({}),
     flow:()=>null,metaLine:()=>null,makeGoogleCalendarUrl:()=>'',nameLine:r=>r.nickname,
-    location:{origin:'https://example.test'},
+    location:{origin:'https://example.test'},todayKey:()=>'2026-12-24',
     DateSeal:'DateSeal',Btn:'Btn',Icon:'Icon',RosterCard:'RosterCard',InfoRow:'InfoRow',RuleRows:'RuleRows',Empty:'Empty',
     JADE:'',GOLD:'',CIN:'',T1:'',T2:'',T3:'',SOFT_CARD:'',PER_COURT:7,INPUT:'',BTN:'',BTN_SIZE:{sm:''},BTN_VAR:{soft:'',outline:''}});
   loadEventDetail(ctx);vm.runInContext(html.match(/  function eventDayQr\([^]*?\n  \}/)[0],ctx);
@@ -307,7 +307,9 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
   button(nodes,'生成傳訊符').props.onClick();assert.match(modal.text,gateLine,'當天才生效的自訂碼照附');
   p.ev.gateQrFrom=p.ev.gateQrDate='2026-12-25';button(nodes,'生成傳訊符').props.onClick();
   assert.doesNotMatch(modal.text,/門禁連結/,'活動當天已過期的自訂碼不附');
-  for(const key of ['date','place','gateQr','gateQrFrom','gateQrDate'])delete p.ev[key];
+  Object.assign(p.ev,{gateQr:'',venueId:'v9'});p.venues=[{id:'v9',gateQr:'場館碼',gateQrFrom:'2026-12-27',gateQrDate:'2027-01-01'}];
+  button(nodes,'生成傳訊符').props.onClick();assert.match(modal.text,gateLine,'活動沒設自訂碼時，場館預設碼當天有效也附');
+  p.venues=[];for(const key of ['date','place','venueId','gateQr','gateQrFrom','gateQrDate'])delete p.ev[key];
   nodes.find(n=>n.tag==='button'&&n.children.includes('入陣 25')).props.onClick();
   nodes=render();assert.equal(rows(nodes).length,0);assert.equal(nodes.find(n=>n.tag==='Empty').props.title,'找不到相符的道友');
   nodes.find(n=>n.tag==='button'&&n.children.includes('候補 1')).props.onClick();

@@ -2129,10 +2129,11 @@
     }
     return defaultGateQrFresh(ev, venues) ? DEFAULT_GATE_QR : '';
   }
-  /* 活動當天有效的自訂碼，今天還沒生效也算 */
-  function eventDayQr(ev) {
-    var binding = ev.venueId || ev.place;
-    return ev.gateQr && (ev.gateQrVenue || binding) === binding && ev.gateQrFrom <= ev.date && ev.date <= ev.gateQrDate ? ev.gateQr : '';
+  /* 活動當天球友會看到的自訂碼，今天還沒生效也算；活動自己沒設就看場館預設，規則同 club.mjs 的 publicData */
+  function eventDayQr(ev, venues) {
+    var binding = ev.venueId || ev.place, day = ev.date || todayKey();
+    var row = ev.gateQr ? ev : (venues || []).find(function (v) { return v.id === ev.venueId; }) || {};
+    return row.gateQr && (row !== ev || (ev.gateQrVenue || binding) === binding) && row.gateQrFrom <= day && day <= row.gateQrDate ? row.gateQr : '';
   }
   function gateQrHint(ev) {
     if (ev.gateQrUnavailable) return '自訂門禁碼尚未生效、已過期或不適用此場活動，請向長老確認。';
@@ -4604,7 +4605,7 @@
       var link = location.origin + '/console.html?event=' + encodeURIComponent(ev.id);
       L.push('活動連結：' + link);
       /* 沒有門禁碼的場館不附，免得點開看到別館的碼；自訂碼看活動當天是否有效 */
-      if (eventDayQr(ev) || gateQrOf(Object.assign({}, ev, { gateQr: '' }), p.venues)) L.push('門禁連結（點開直接出示 QR）：' + link + '&gate=1');
+      if (eventDayQr(ev, p.venues) || gateQrOf(Object.assign({}, ev, { gateQr: '' }), p.venues)) L.push('門禁連結（點開直接出示 QR）：' + link + '&gate=1');
       var ns = notesOf(ev);
       if (ns.length) {
         L.push(''); L.push('ℹ️ 補充事項');
@@ -6686,16 +6687,18 @@
     var rawEv = p.modal && p.modal.ev; var ev = rawEv ? ((p.events || []).find(function (x) { return x.id === rawEv.id; }) || rawEv) : null; var standalone = !ev; var targetDateState = useState((p.modal && p.modal.date) || (ev && ev.date) || todayKey()), targetDate = targetDateState[0], setTargetDate = targetDateState[1]; var effectiveDate = standalone ? (targetDate || todayKey()) : (ev.date || todayKey());
     var fileInputRef = useRef(null);
     var dateInputId = React.useId();
-    var dates = useState({ from: (ev && ev.gateQr && ev.gateQrFrom) || effectiveDate, until: (ev && ev.gateQr && ev.gateQrDate) || effectiveDate }), period = dates[0], setPeriod = dates[1];
+    var kept = ev && eventDayQr(ev); /* 舊效期不含活動日（例如改過期）就改帶活動日期 */
+    var dates = useState({ from: kept ? ev.gateQrFrom : effectiveDate, until: kept ? ev.gateQrDate : effectiveDate }), period = dates[0], setPeriod = dates[1];
     var guard = useFormGuard(p, period);
     var validPeriod = period.from && period.until && period.from <= period.until;
-    var qrData = standalone ? '' : gateQrOf(ev, p.venues) || eventDayQr(ev);
+    var custom = standalone ? '' : eventDayQr(ev, p.venues);
+    var qrData = custom || (standalone ? '' : gateQrOf(Object.assign({}, ev, { gateQr: '', gateQrUnavailable: false }), p.venues));
     var qrDate = standalone ? '' : gateQrDateOf(ev);
-    var autoQr = !standalone && !!qrData && !ev.gateQr;
+    var autoQr = !custom && !!qrData;
     var fullBrightnessState = useState(false), fullBright = fullBrightnessState[0], setFullBright = fullBrightnessState[1];
     var sqr = (typeof window !== 'undefined' && window.SwordQR) ? window.SwordQR : null;
     var calc = sqr ? sqr.predictCode(effectiveDate) : null;
-    if ((standalone || !qrData || !ev.gateQr) && calc) { qrData = sqr.encodeDataUrl(calc.code); qrDate = String(effectiveDate).replace(/-/g, '/') + '（效期 ' + calc.from + '～' + calc.until + '）'; }
+    if (!custom && calc) { qrData = sqr.encodeDataUrl(calc.code); qrDate = String(effectiveDate).replace(/-/g, '/') + '（效期 ' + calc.from + '～' + calc.until + '）'; }
 
     async function saveQr(src) {
       if (src && !validPeriod) { p.flash('請設定正確的門禁有效起迄日', 'bad'); return false; }

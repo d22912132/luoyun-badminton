@@ -316,7 +316,7 @@ test('QR 儲存失敗不誤報成功，彈窗重新渲染時讀取最新活動�
   let succeeded = false, seen; const messages = [];
   const ctx = vm.createContext({ useRef: () => ({ current: null }), useState: v => [v, () => {}],
     React: { useId: () => 'test-gate-date' },
-    useFormGuard: () => ({ close() {}, saved() {} }), todayKey: () => '2026-10-15', gateQrOf: ev => { seen = ev.gateQr; return ev.gateQr; },
+    useFormGuard: () => ({ close() {}, saved() {} }), todayKey: () => '2026-10-15', gateQrOf: () => '', eventDayQr: ev => { seen = ev.gateQr; return ev.gateQr; },
     gateQrDateOf: () => '', gateQrHint: () => '', E: (tag, props, ...children) => ({ tag, props, children }), D: () => null, S: () => null,
     Modal: 'Modal', Btn: 'Btn', Icon: 'Icon', Field: 'Field', SwordQrSeal: 'SwordQrSeal', INPUT: '', T1: '', T3: '', DEFAULT_GATE_QR_MONTH: '2026-10' });
   vm.runInContext(html.slice(html.indexOf('  function GateQrModal('), html.indexOf('  /* ---------------- venue page')), ctx);
@@ -364,10 +364,10 @@ test('門禁日期標籤連結到輸入欄位，選日期與今日按鈕仍更�
   view.modal.props.footer.find(n => n?.props.key === 'c').props.onClick(); assert.equal(closed, 1);
 });
 
-test('長老打開門禁碼只看到 QR，沒有公式校正工具；只顯示存好的碼，清除時連同場館預設一起清', async () => {
+test('長老打開門禁碼只看到活動當天會出示的碼：存好才換圖，清除連同場館預設，改期後不沿用舊效期', async () => {
   let values = [], cursor = 0, online = false; const saved = [];
   const E = (tag, props, ...children) => ({ tag, props, children });
-  const ctx = Object.assign(rules(), { E, D: (cls, ...children) => E('div', { className: cls }, ...children), S: () => null,
+  const ctx = Object.assign(rules(), { E, D: (cls, ...children) => E('div', { className: cls }, ...children), S: (cls, ...children) => E('span', {}, ...children),
     React: { useId: () => 'gate' }, useRef: () => ({ current: null }),
     useState(initial) { const i = cursor++; if (!(i in values)) values[i] = initial; return [values[i], value => { values[i] = value; }]; },
     useFormGuard: () => ({ close() {}, saved() {} }), compressImage: async () => 'photo',
@@ -405,6 +405,13 @@ test('長老打開門禁碼只看到 QR，沒有公式校正工具；只顯示�
   assert.deepEqual(saved.at(-1), ['場館', '']); assert.equal(render().src, 'img:場館碼');
   Object.assign(ev, { gateQr: '只有這場' }); venue.gateQr = '別張碼'; await clear();
   assert.deepEqual(saved.at(-1).slice(0, 2), ['活動', ''], '場館預設是別張碼時只清這場');
+  Object.assign(venue, { gateQrFrom: '2026-12-16', gateQrDate: '2026-12-31' });
+  assert.equal(render().src, '別張碼', '活動沒設自訂碼時，球友當天看到場館預設碼，長老也要看到同一張');
+  // 重開彈窗：活動還掛著改期前的自訂碼
+  values = []; venue.gateQr = ''; Object.assign(ev, { gateQr: '改期前的碼', gateQrFrom: '2026-12-12', gateQrDate: '2026-12-12' });
+  assert.equal(render().src, 'img:場館碼'); assert.match(JSON.stringify(render().modal.children), /月公用門禁碼，不需上傳/, '顯示公用碼時，說明不能寫成自訂碼');
+  await upload();
+  assert.deepEqual(saved.at(-1), ['活動', 'img:上傳碼', '2026-12-25', '2026-12-25'], '舊效期不含活動日期時改帶活動日期');
 });
 
 test('備份下載建立 JSON 檔並釋放暫存網址，失敗時不產生檔案且可重試', async () => {
