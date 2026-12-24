@@ -16,15 +16,27 @@ test('只在完整特效的首頁自動入陣，尊重活動連結及減少動�
   assert.equal(ctx.allowIntro(home,'full',true),false);
 });
 
-test('門禁中央固定使用原圖，亮度及動效不改變圖像來源',()=>{
+test('門禁 QR 由飛劍組成：解析中或失敗時顯示原圖，就緒後只留劍陣，增亮與換圖都交給劍陣',()=>{
+  let hooks=[],cursor,pending,onState;const calls=[];
   const E=(tag,props,...children)=>({tag,props,children});
-  const ctx=vm.createContext({E,D:(className,...children)=>E('div',{className},...children),S:()=>null});
+  const hook=init=>{const i=cursor++;return hooks[i]??=init();};
+  const ctx=vm.createContext({E,D:(className,...children)=>E('div',{className},...children),
+    useState:v=>{const h=hook(()=>({v}));return[h.v,next=>{h.v=next;}];},
+    useRef:v=>hook(()=>({current:v})),
+    useEffect:(run,deps)=>{const h=hook(()=>({}));if(!h.deps||deps.some((d,i)=>d!==h.deps[i]))pending.push(()=>{h.off?.();h.off=run();});h.deps=deps;},
+    window:{SwordQR:{create:(host,opts)=>{onState=opts.onState;calls.push('起陣 '+opts.src);
+      return{setBright:on=>calls.push('增亮 '+on),destroy:()=>calls.push('收陣')};}}}});
   vm.runInContext(html.slice(html.indexOf('  function SwordQrSeal('),html.indexOf('  function displayEventDate(')),ctx);
-  for(const bright of [false,true]){
-    const view=ctx.SwordQrSeal({src:'test-image',bright});
-    assert.equal(view.props.className.includes('is-bright'),bright);
-    assert.equal(view.children.find(n=>n?.tag==='img').props.src,'test-image');
-  }
+  const render=p=>{cursor=0;pending=[];const view=ctx.SwordQrSeal(p),host=view.children[0];host.props.ref.current=host;pending.forEach(run=>run());return view;};
+  const img=view=>view.children.find(n=>n?.tag==='img')?.props.src;
+  assert.equal(img(render({src:'碼A',bright:false})),'碼A');
+  onState('ready');
+  const ready=render({src:'碼A',bright:false});
+  assert.match(ready.props.className,/is-ready/);assert.equal(img(ready),undefined);
+  render({src:'碼A',bright:true});render({src:'碼B',bright:true});
+  assert.deepEqual(calls,['起陣 碼A','增亮 false','增亮 true','收陣','起陣 碼B']);
+  onState('fallback');assert.equal(img(render({src:'碼B',bright:true})),'碼B');
+  hooks=[];ctx.window={};render({src:'碼C'});assert.equal(img(render({src:'碼C'})),'碼C');
 });
 
 test('手動切換同步指定的主題，保留活動、歷史分類與雜湊，不新增歷史紀錄',()=>{
@@ -263,7 +275,7 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
     location:{origin:'https://example.test'},
     DateSeal:'DateSeal',Btn:'Btn',Icon:'Icon',RosterCard:'RosterCard',InfoRow:'InfoRow',RuleRows:'RuleRows',Empty:'Empty',
     JADE:'',GOLD:'',CIN:'',T1:'',T2:'',T3:'',SOFT_CARD:'',PER_COURT:7,INPUT:'',BTN:'',BTN_SIZE:{sm:''},BTN_VAR:{soft:'',outline:''}});
-  loadEventDetail(ctx);
+  loadEventDetail(ctx);vm.runInContext(html.match(/  function eventDayQr\([^]*?\n  \}/)[0],ctx);
   const roster=Array.from({length:26},(_,i)=>({rid:String(i),nickname:i===25?'Needle道友':'道友'+i,status:i===25?'wait':'going',gender:'male'}));
   const p={view:{},ev:{id:'e1',title:'驗收',dateText:'1/1',roster,courts:5},members:[],venues:[],isAdmin:true,setModal:value=>modal=value};
   const render=()=>{cursor=0;refCursor=0;return flatten(ctx.EventDetail(p));};
@@ -287,7 +299,15 @@ test('整場名單搜尋可搭配狀態、重設頁碼、清除與無結果，�
   button(nodes,'生成傳訊符').props.onClick();
   assert.equal(modal.type,'line');assert.ok(modal.text.includes('道友0'));assert.ok(modal.text.includes('Needle道友'));
   assert.match(modal.text,/^活動連結：https:\/\/example\.test\/console\.html\?event=e1$/m);
-  assert.match(modal.text,/^門禁連結（點開直接出示 QR）：https:\/\/example\.test\/console\.html\?event=e1&gate=1$/m);
+  assert.doesNotMatch(modal.text,/門禁連結/,'沒有門禁碼的場館不附門禁連結');
+  const gateLine=/^門禁連結（點開直接出示 QR）：https:\/\/example\.test\/console\.html\?event=e1&gate=1$/m;
+  ctx.gateQrOf=()=>'qr';button(nodes,'生成傳訊符').props.onClick();assert.match(modal.text,gateLine);
+  ctx.gateQrOf=()=>'';
+  Object.assign(p.ev,{date:'2027-01-01',place:'運動中心',gateQr:'自訂碼',gateQrFrom:'2027-01-01',gateQrDate:'2027-01-01'});
+  button(nodes,'生成傳訊符').props.onClick();assert.match(modal.text,gateLine,'當天才生效的自訂碼照附');
+  p.ev.gateQrFrom=p.ev.gateQrDate='2026-12-25';button(nodes,'生成傳訊符').props.onClick();
+  assert.doesNotMatch(modal.text,/門禁連結/,'活動當天已過期的自訂碼不附');
+  for(const key of ['date','place','gateQr','gateQrFrom','gateQrDate'])delete p.ev[key];
   nodes.find(n=>n.tag==='button'&&n.children.includes('入陣 25')).props.onClick();
   nodes=render();assert.equal(rows(nodes).length,0);assert.equal(nodes.find(n=>n.tag==='Empty').props.title,'找不到相符的道友');
   nodes.find(n=>n.tag==='button'&&n.children.includes('候補 1')).props.onClick();

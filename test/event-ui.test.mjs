@@ -364,6 +364,49 @@ test('門禁日期標籤連結到輸入欄位，選日期與今日按鈕仍更�
   view.modal.props.footer.find(n => n?.props.key === 'c').props.onClick(); assert.equal(closed, 1);
 });
 
+test('長老打開門禁碼只看到 QR，沒有公式校正工具；只顯示存好的碼，清除時連同場館預設一起清', async () => {
+  let values = [], cursor = 0, online = false; const saved = [];
+  const E = (tag, props, ...children) => ({ tag, props, children });
+  const ctx = Object.assign(rules(), { E, D: (cls, ...children) => E('div', { className: cls }, ...children), S: () => null,
+    React: { useId: () => 'gate' }, useRef: () => ({ current: null }),
+    useState(initial) { const i = cursor++; if (!(i in values)) values[i] = initial; return [values[i], value => { values[i] = value; }]; },
+    useFormGuard: () => ({ close() {}, saved() {} }), compressImage: async () => 'photo',
+    window: { SwordQR: { predictCode: () => ({ code: '場館碼', from: '2026-12-15', until: '2026-12-31' }),
+      encodeDataUrl: code => 'img:' + code, decodeImage: async () => '上傳碼', parseGateCode: code => ({ code }) } },
+    Modal: 'Modal', Btn: 'Btn', Icon: 'Icon', Field: 'Field', SwordQrSeal: 'SwordQrSeal', INPUT: '', T1: '' });
+  vm.runInContext(html.slice(html.indexOf('  function GateQrModal('), html.indexOf('  /* ---------------- venue page')), ctx);
+  // 今天是 2026-10-15；活動改過期，伺服器還留著改期前的 12/12
+  const venue = { id: 'v1', name: '亞伯林羽球館－東區振興店', gateQr: '' };
+  const ev = { id: 'e1', date: '2026-12-25', venueId: 'v1', gateQr: '', gateQrFrom: '2026-12-12', gateQrDate: '2026-12-12' };
+  const p = { modal: { ev }, events: [ev], venues: [venue], isAdmin: true, flash() {},
+    async saveEvent(row) {
+      saved.push(['活動', row.gateQr, row.gateQrFrom, row.gateQrDate]);
+      if (online) { Object.assign(ev, row); if (row.syncVenueQr) venue.gateQr = row.gateQr; }
+      return online;
+    },
+    async saveVenue(row) { saved.push(['場館', row.gateQr]); venue.gateQr = ev.gateQr = ''; return true; } };
+  const flatten = node => Array.isArray(node) ? node.flatMap(flatten) : node && typeof node === 'object' ? [node, ...flatten(node.children)] : [];
+  const render = () => { cursor = 0; const modal = ctx.GateQrModal(p), nodes = flatten(modal); return { modal, nodes, src: nodes.find(n => n.tag === 'SwordQrSeal').props.src }; };
+  const input = { files: ['照片'], value: '照片.png' };
+  const upload = async () => { render().nodes.find(n => n.tag === 'input' && n.props.type === 'file').props.onChange({ target: input }); await new Promise(resolve => setImmediate(resolve)); };
+  const clear = () => render().modal.props.footer.find(n => n?.props.key === 'del').props.onClick();
+  const hasFields = () => render().nodes.some(n => /gate-qr-fields/.test(n.props?.className));
+
+  assert.equal(render().src, 'img:場館碼');
+  assert.deepEqual(render().nodes.filter(n => n.tag === 'input').map(n => n.props.type), ['file'], '只剩隱藏的上傳欄，沒有校正輸入框');
+  assert.equal(hasFields(), false, '不留下空白的設定區');
+  await upload();
+  assert.equal(render().src, 'img:場館碼', '沒存成功就不換圖'); assert.equal(input.value, '', '再選同一張也會觸發');
+  online = true; await upload();
+  assert.deepEqual(saved.at(-1), ['活動', 'img:上傳碼', '2026-12-25', '2026-12-25'], '效期預設為活動日期，不沿用改期前的日期');
+  assert.equal(render().src, 'img:上傳碼', '還沒到生效日也先顯示');
+  assert.equal(hasFields(), true, '已有自訂碼時仍可改有效日期');
+  await clear();
+  assert.deepEqual(saved.at(-1), ['場館', '']); assert.equal(render().src, 'img:場館碼');
+  Object.assign(ev, { gateQr: '只有這場' }); venue.gateQr = '別張碼'; await clear();
+  assert.deepEqual(saved.at(-1).slice(0, 2), ['活動', ''], '場館預設是別張碼時只清這場');
+});
+
 test('備份下載建立 JSON 檔並釋放暫存網址，失敗時不產生檔案且可重試', async () => {
   const clicked = [], messages = [], revoked = [], saved = new Map(), states = [], refs = [];
   let fail = true, stateCursor = 0, refCursor = 0, mounted = false;

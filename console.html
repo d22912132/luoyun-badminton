@@ -1034,7 +1034,18 @@
   html[data-fx="lite"] .ambient-qi-layer{display:none}
   html[data-fx="lite"] .flow>i::before,html[data-fx="lite"] .flow>i::after,html[data-fx="lite"] .date-seal.is-today::after{animation:none}
 
-  /* 通行玉令的圖像始終保持靜止。 */
+  /* ---------------- 仙門通行玉令動態特效 (Talisman & Scanner FX) ----------------
+     只動 opacity / transform：外光暈固定，呼吸流光交給 ::after 的 opacity，
+     掃描光束用 translateY，不再每幀重算 box-shadow 與 top。 */
+  @keyframes talismanPulse {
+    0%, 100% { opacity: 0; }
+    50% { opacity: 1; }
+  }
+  @keyframes scanBeam {
+    0% { transform: translateY(calc(-100% + 3px)); opacity: 0.15; }
+    50% { transform: translateY(0); opacity: 0.9; }
+    100% { transform: translateY(calc(-100% + 3px)); opacity: 0.15; }
+  }
   .talisman-frame {
     position: relative;
     border-radius: 18px;
@@ -1043,6 +1054,32 @@
     box-shadow: 0 0 24px rgba(201, 169, 97, 0.32), 0 0 48px rgba(75, 181, 189, 0.18);
     overflow: hidden;
   }
+  .talisman-frame::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 2px rgba(201, 169, 97, 0.85), inset 0 0 16px rgba(75, 181, 189, 0.28);
+    opacity: 0;
+    animation: talismanPulse 3.6s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 6;
+  }
+  /* 光束圖層與外框同高，亮線畫在圖層底緣；translateY 百分比 = 框高，任何尺寸都掃到底 */
+  .talisman-scanner-beam {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, transparent 0%, rgba(75, 181, 189, 0.95) 30%, rgba(201, 169, 97, 1) 70%, transparent 100%) bottom / 100% 3px no-repeat,
+      linear-gradient(0deg, rgba(75, 181, 189, 0.30), transparent 16px) bottom / 100% 16px no-repeat;
+    animation: scanBeam 2.8s ease-in-out infinite;
+    will-change: transform;
+    pointer-events: none;
+    z-index: 10;
+  }
+  /* 飛劍劍陣就緒後由劍光取代掃描光束 */
+  .talisman-frame:has(.sword-qr-wrap.is-ready) .talisman-scanner-beam { display: none; }
+  .talisman-frame:has(.sword-qr-wrap.is-ready:not(.is-bright)) { background: #F4EEE0; }
   .talisman-corner {
     position: absolute;
     width: 14px;
@@ -1054,8 +1091,12 @@
 
   /* 萬劍歸宗 QR 劍陣（public/sword-qr.js） */
   .sword-qr-wrap { position: relative; width: min(270px, 72vw); aspect-ratio: 1 / 1; }
+  .sword-qr-host { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; opacity: 0; transition: opacity .35s cubic-bezier(.32,.72,0,1); }
+  .sword-qr-wrap.is-ready .sword-qr-host { opacity: 1; }
   .sword-qr-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; border-radius: 8px; }
-
+  .sword-qr-wrap.is-fallback { width: auto; aspect-ratio: auto; }
+  .sword-qr-wrap.is-fallback .sword-qr-host { display: none; }
+  .sword-qr-wrap.is-fallback .sword-qr-img { position: static; width: auto; height: auto; max-height: 350px; max-width: 270px; }
   .gate-qr-modal { --gate-qr-size:min(270px,calc(100vw - 76px)); }
   .gate-qr-modal .modal-header { padding:12px; gap:8px; }
   .gate-qr-modal .modal-header h2 { font-size:18px; line-height:1.3; }
@@ -1071,8 +1112,8 @@
   .gate-qr-modal .talisman-frame { max-width:100%; padding:8px; }
   .gate-qr-modal .gate-qr-caption strong,.gate-qr-modal .gate-qr-caption>span { color:var(--jade-700); }
   .gate-qr-modal .gate-qr-caption .qr-mode-hint { opacity:1; }
-  .gate-qr-modal .sword-qr-wrap { width:var(--gate-qr-size); }
-
+  .gate-qr-modal .sword-qr-wrap:not(.is-fallback) { width:var(--gate-qr-size); }
+  .gate-qr-modal .sword-qr-wrap.is-fallback .sword-qr-img { max-width:var(--gate-qr-size); max-height:var(--gate-qr-size); }
   .gate-qr-modal .modal-footer { padding:8px 12px; gap:6px; }
   .gate-qr-date{display:none}
   @media(orientation:portrait),(min-height:501px){
@@ -1097,7 +1138,7 @@
       grid-area:1 / 1 / -1 / 2;place-self:center;transform:none;
       padding:10px;background:white
     }
-    .gate-qr-modal .gate-qr-caption{display:none}
+    .gate-qr-modal .gate-qr-caption,.gate-qr-modal .talisman-scanner-beam{display:none}
     .gate-qr-modal .modal-header{grid-area:1 / 2;padding:6px 10px;align-items:center}
     .gate-qr-modal .modal-header p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
     .gate-qr-modal :is(.gate-qr-fields,.gate-qr-info){
@@ -1122,6 +1163,9 @@
     .gate-qr-modal .modal-header p{-webkit-line-clamp:1}
     .gate-qr-modal .gate-qr-info svg{display:none}
     .gate-qr-modal .gate-qr-fields{padding-block:4px}
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .talisman-frame::after, .talisman-scanner-beam { animation: none; }
   }
 
   /* ================================================================
@@ -1821,16 +1865,6 @@
   @keyframes shuttle-arc{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
   @keyframes jade-print{0%{transform:rotate(-8deg) scale(1.18)}55%{transform:scale(.96);box-shadow:0 0 12px var(--gold)}100%{transform:none}}
   @keyframes rise-gold{from{opacity:0;transform:translateX(-100%)}40%{opacity:1}to{opacity:0;transform:translateX(100%)}}
-  @keyframes sword-orbit{from{transform:translate(-50%,-50%) rotate(0deg)}to{transform:translate(-50%,-50%) rotate(360deg)}}
-  .sword-qr-wrap{isolation:isolate}
-  .sword-qr-img{z-index:1;background:#fff}
-  .sword-qr-wrap::before,.sword-qr-wrap::after{position:absolute;pointer-events:none}
-  .sword-qr-wrap::before{inset:-5px;border-radius:12px;background:linear-gradient(120deg,#26634f,#e3c268,#467f70)}
-  .sword-qr-wrap::after{inset:-2px;background:white;border-radius:10px}
-  .sword-blade{position:absolute;inset:-5px;border-radius:12px;overflow:hidden;pointer-events:none}
-  .sword-blade::before{content:"";position:absolute;top:50%;left:50%;width:152%;height:152%;transform:translate(-50%,-50%);background:conic-gradient(transparent 0 38%,#a8fff2 47%,#fff 49%,#c49b45 50%,transparent 50% 88%,#ffe295 97%,#fff 99%,#24634d)}
-  .gate-qr-modal .gate-qr-caption :is(strong,span){color:#21493e;opacity:1}
-  .gate-qr-modal .talisman-frame{transform:none}
   @media(prefers-reduced-motion:no-preference){
     html[data-fx="full"] .seal-arc{animation:shuttle-flight .88s ease both}
     html[data-fx="full"] .seal-arc path{stroke-dasharray:1;animation:shuttle-arc .54s var(--ease-out) both}
@@ -1839,11 +1873,7 @@
     html[data-fx="full"] :is(.toast-seal,.toast-roster,.toast-promotion)>svg{animation:jade-print .23s var(--ease-out)}
     html[data-fx="full"] .toast-promotion::after{background:linear-gradient(110deg,transparent 18%,#e7bf6344,transparent 82%);animation:rise-gold .62s both}
     html[data-fx="full"] :is(.level-badge-wrap:active,[aria-pressed=true],.is-promoted) .level-badge::after{animation:badge-sheen-once .65s var(--ease-out)}
-    html[data-fx="full"] .sword-qr-wrap:not(.is-bright)::before,
-    html[data-fx="full"] .sword-qr-wrap:not(.is-bright)::after{content:""}
-    html[data-fx="full"] .sword-qr-wrap:not(.is-bright) .sword-blade::before{animation:sword-orbit 2.3s var(--ease-out) both}
   }
-  html:not([data-fx="full"]) .sword-blade,.sword-qr-wrap.is-bright .sword-blade{display:none}
   html.is-page-hidden *,html.is-page-hidden *::before,html.is-page-hidden *::after{animation-play-state:paused!important}
 </style>
 
@@ -2099,6 +2129,11 @@
     }
     return defaultGateQrFresh(ev, venues) ? DEFAULT_GATE_QR : '';
   }
+  /* 活動當天有效的自訂碼，今天還沒生效也算 */
+  function eventDayQr(ev) {
+    var binding = ev.venueId || ev.place;
+    return ev.gateQr && (ev.gateQrVenue || binding) === binding && ev.gateQrFrom <= ev.date && ev.date <= ev.gateQrDate ? ev.gateQr : '';
+  }
   function gateQrHint(ev) {
     if (ev.gateQrUnavailable) return '自訂門禁碼尚未生效、已過期或不適用此場活動，請向長老確認。';
     if (ev.gateQr && ev.gateQrVenue && ev.gateQrVenue !== (ev.venueId || ev.place)) return '門禁碼所屬場館與此活動不同，請重新設定。';
@@ -2195,11 +2230,22 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
     }
   }
-  /* 萬劍歸宗 QR 劍陣：原圖從第一幀起保持靜止，劍光只沿著框外走。 */
+  /* 萬劍歸宗 QR 劍陣：由 /sword-qr.js 把門禁 QR 化為飛劍陣（與 board.html 同一份元件）。
+     解析中先顯示原圖；解析或「劍陣自檢解碼」失敗就一直顯示原圖，入場永遠不受影響。 */
   function SwordQrSeal(p) {
-    return D('sword-qr-wrap' + (p.bright ? ' is-bright' : ''),
-      S('sword-blade', { 'aria-hidden': true }),
-      E('img', { src: p.src, alt: p.alt || '門禁 QR Code', className: 'sword-qr-img select-none' }));
+    var hostRef = useRef(null), ctlRef = useRef(null);
+    var modeState = useState('loading'), mode = modeState[0], setMode = modeState[1];
+    useEffect(function () {
+      if (!window.SwordQR || !hostRef.current) { setMode('fallback'); return; }
+      setMode('loading');
+      var ctl = window.SwordQR.create(hostRef.current, { src: p.src, bright: !!p.bright, onState: setMode });
+      ctlRef.current = ctl;
+      return function () { ctl.destroy(); ctlRef.current = null; };
+    }, [p.src]);
+    useEffect(function () { if (ctlRef.current) ctlRef.current.setBright(!!p.bright); }, [p.bright]);
+    return D('sword-qr-wrap is-' + mode + (p.bright ? ' is-bright' : ''),
+      E('div', { ref: hostRef, className: 'sword-qr-host' }),
+      mode !== 'ready' ? E('img', { src: p.src, alt: p.alt || '門禁 QR Code', className: 'sword-qr-img select-none' }) : null);
   }
   function displayEventDate(iso) {
     var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -4557,7 +4603,8 @@
       if (ev.cancellationDeadline) L.push('免費取消期限：' + ev.cancellationDeadline.replace('T', ' ') + '（台灣時間）');
       var link = location.origin + '/console.html?event=' + encodeURIComponent(ev.id);
       L.push('活動連結：' + link);
-      L.push('門禁連結（點開直接出示 QR）：' + link + '&gate=1');
+      /* 沒有門禁碼的場館不附，免得點開看到別館的碼；自訂碼看活動當天是否有效 */
+      if (eventDayQr(ev) || gateQrOf(Object.assign({}, ev, { gateQr: '' }), p.venues)) L.push('門禁連結（點開直接出示 QR）：' + link + '&gate=1');
       var ns = notesOf(ev);
       if (ns.length) {
         L.push(''); L.push('ℹ️ 補充事項');
@@ -6639,22 +6686,22 @@
     var rawEv = p.modal && p.modal.ev; var ev = rawEv ? ((p.events || []).find(function (x) { return x.id === rawEv.id; }) || rawEv) : null; var standalone = !ev; var targetDateState = useState((p.modal && p.modal.date) || (ev && ev.date) || todayKey()), targetDate = targetDateState[0], setTargetDate = targetDateState[1]; var effectiveDate = standalone ? (targetDate || todayKey()) : (ev.date || todayKey());
     var fileInputRef = useRef(null);
     var dateInputId = React.useId();
-    var dates = useState({ from: (ev && ev.gateQrFrom) || effectiveDate, until: (ev && (ev.gateQrDate || ev.date)) || effectiveDate }), period = dates[0], setPeriod = dates[1];
+    var dates = useState({ from: (ev && ev.gateQr && ev.gateQrFrom) || effectiveDate, until: (ev && ev.gateQr && ev.gateQrDate) || effectiveDate }), period = dates[0], setPeriod = dates[1];
     var guard = useFormGuard(p, period);
     var validPeriod = period.from && period.until && period.from <= period.until;
-    var qrData = standalone ? '' : gateQrOf(ev, p.venues);
+    var qrData = standalone ? '' : gateQrOf(ev, p.venues) || eventDayQr(ev);
     var qrDate = standalone ? '' : gateQrDateOf(ev);
     var autoQr = !standalone && !!qrData && !ev.gateQr;
     var fullBrightnessState = useState(false), fullBright = fullBrightnessState[0], setFullBright = fullBrightnessState[1];
-    var calInputState = useState(''), calInput = calInputState[0], setCalInput = calInputState[1];
-    var calHalfState = useState(''), calHalf = calHalfState[0], setCalHalf = calHalfState[1];
     var sqr = (typeof window !== 'undefined' && window.SwordQR) ? window.SwordQR : null;
-    var predicted = sqr && sqr.predictCode ? sqr.predictCode(effectiveDate, null, calHalf) : null;
-    var calibrated = (sqr && sqr.calibrateOffset && calInput.trim()) ? sqr.calibrateOffset(effectiveDate, calInput, calHalf) : null; var activeCalc = calibrated || predicted; if ((standalone || !qrData || !ev.gateQr || calHalf || calibrated) && activeCalc && sqr && sqr.encodeDataUrl) { qrData = sqr.encodeDataUrl(activeCalc.code); qrDate = String(effectiveDate).replace(/-/g, '/') + '（效期 ' + activeCalc.from + '～' + activeCalc.until + '）'; }
+    var calc = sqr ? sqr.predictCode(effectiveDate) : null;
+    if ((standalone || !qrData || !ev.gateQr) && calc) { qrData = sqr.encodeDataUrl(calc.code); qrDate = String(effectiveDate).replace(/-/g, '/') + '（效期 ' + calc.from + '～' + calc.until + '）'; }
 
     async function saveQr(src) {
       if (src && !validPeriod) { p.flash('請設定正確的門禁有效起迄日', 'bad'); return false; }
-      var ok = await p.saveEvent(Object.assign({}, ev, { gateQr: src, gateQrFrom: src ? period.from : '',
+      /* 上傳時會同步成場館預設；清除也要一起清，否則球友仍會看到舊碼 */
+      var venue = !src && (p.venues || []).find(function (v) { return v.id === ev.venueId && v.gateQr === ev.gateQr; });
+      var ok = venue ? await p.saveVenue(Object.assign({}, venue, { gateQr: '', gateQrFrom: '', gateQrDate: '' }), false) : await p.saveEvent(Object.assign({}, ev, { gateQr: src, gateQrFrom: src ? period.from : '',
         gateQrDate: src ? period.until : '', gateQrVenue: src ? (ev.venueId || ev.place) : '', syncVenueQr: !!(src && ev.venueId) }), false);
       if (ok) { guard.saved(); p.flash(src ? '門禁 QR Code 與有效期間已更新' : '門禁碼已清除', 'ok'); }
       return !!ok;
@@ -6667,7 +6714,7 @@
           try {
             var decodedText = await sqr.decodeImage(rawImg);
             var parsed = sqr.parseGateCode && sqr.parseGateCode(decodedText);
-            if (parsed) { setCalInput(parsed.code); rawImg = sqr.encodeDataUrl(parsed.code) || rawImg; }
+            if (parsed) rawImg = sqr.encodeDataUrl(parsed.code) || rawImg;
           } catch (_) {}
         }
         await saveQr(rawImg);
@@ -6681,6 +6728,7 @@
 
     return E(Modal, {
       className: 'gate-qr-modal',
+      initialSelector: standalone ? undefined : 'button[aria-label="關閉"]',
       title: standalone ? '門禁玉令產生器' : '門禁QRCode 通行證',
       sub: standalone ? ('免開團・指定日期：' + effectiveDate) : (ev.title + '・' + ev.place),
       onClose: guard.close,
@@ -6698,7 +6746,7 @@
         E(Btn, { key: 'c', variant: 'primary', onClick: guard.close }, '完成')
       ]
     },
-      (standalone || p.isAdmin) ? D('gate-qr-fields grid gap-3 sm:grid-cols-2', standalone ? D('gate-date-field sm:col-span-2',
+      (standalone || (p.isAdmin && ev.gateQr)) ? D('gate-qr-fields grid gap-3 sm:grid-cols-2', standalone ? D('gate-date-field sm:col-span-2',
         E('label', { htmlFor:dateInputId, className:'type-meta font-medium ' + T3 }, '指定通行日期'),
         D('gate-date-controls', E('input', { id:dateInputId, type:'date', value:effectiveDate, className:INPUT, onChange:function (e) { setTargetDate(e.target.value); } }),
           E(Btn, { variant:'outline', size:'sm', onClick:function () { setTargetDate(todayKey()); } }, '今日'))) : null,
@@ -6714,56 +6762,21 @@
                 var ym = y + '-' + ('0' + m).slice(-2), last = ('0' + new Date(y, m, 0).getDate()).slice(-2);
                 setPeriod(item[0] === 'first' ? { from: ym + '-01', until: ym + '-15' } : item[0] === 'full' ? { from: ym + '-01', until: ym + '-' + last } : { from: ym + '-16', until: ym + '-' + last });
               } }, item[1]); }) ) : null,
-        !standalone && p.isAdmin && !!ev.gateQr ? E('p', { className: 'sm:col-span-2 text-xs ' + T3 }, '上傳後會自動同步至此場館與效期內的所有同場館活動；有效期間須涵蓋今天及活動日期。') : null,
-        (p.isAdmin && predicted) ? D('sm:col-span-2 mt-1 rounded-2xl border border-[rgba(201,169,97,.26)] bg-[rgba(201,169,97,.05)] p-3.5 grid gap-2.5',
-          D('flex flex-wrap items-center justify-between gap-2',
-            D('flex items-center gap-2',
-              E(Icon, { name: 'Sparkles', size: 16, className: 'text-[var(--gold)]' }),
-              E('span', { className: 'text-xs font-semibold ' + T1 }, '線性同餘公式推算（基準 ' + predicted.ymd + '）')),
-            D('flex items-center gap-1',
-              [['', '半月連續 (01/15)']].concat(p.isAdmin ? [['daily', '每日連續 (YYYYMMDD)']] : []).concat([['01', '上半月 (01)'], ['15', '下半月 (15)']]).map(function (opt) {
-                return E('button', { key: opt[0], type: 'button',
-                  className: 'px-2 py-0.5 rounded text-[11px] border transition ' + (calHalf === opt[0] ? 'border-[var(--gold)] bg-[rgba(201,169,97,.18)] text-[var(--gold)] font-semibold' : 'border-[var(--hair-2)] ' + T3),
-                  onClick: function () { setCalHalf(opt[0]); } }, opt[1]);
-              }))),
-          D('flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[rgba(0,0,0,.22)] px-3 py-2',
-            E('code', { className: 'num text-xs font-semibold text-[var(--gold)] select-all' }, predicted.code),
-            E(Btn, { variant: 'outline', size: 'sm', icon: 'Check', onClick: function () {
-              if (!sqr || !sqr.encodeDataUrl) return;
-              var dataUrl = sqr.encodeDataUrl(predicted.code);
-              setPeriod({ from: predicted.from, until: predicted.until });
-              if (standalone) { if (p.isAdmin && p.venues && p.venues[0] && p.saveVenue) { p.saveVenue(Object.assign({}, p.venues[0], { gateQr: dataUrl, gateQrFrom: predicted.from, gateQrDate: predicted.until }), false).then(function (ok) { if (ok) { guard.saved(); p.flash('已將推算門禁碼設為場館當期預設', 'ok'); } }); } else { setCalInput(''); p.flash('已切換為公式推算門禁碼', 'ok'); } return; } p.saveEvent(Object.assign({}, ev, { gateQr: dataUrl, gateQrFrom: predicted.from, gateQrDate: predicted.until, gateQrVenue: ev.venueId || ev.place, syncVenueQr: !!ev.venueId }), false)
-                .then(function (ok) { if (ok) { guard.saved(); p.flash('已套用公式推算門禁碼並同步至場館', 'ok'); } });
-            } }, standalone ? (p.isAdmin ? '設為場館預設' : '使用推算碼') : '套用推算碼')),
-          D('grid gap-1.5',
-            E('label', { className: 'text-[11px] font-medium ' + T3 }, '實測碼校正（可貼上 QRCo16H...、16 位數字或 Base64 驗證偏移常數 B）'),
-            D('flex gap-2',
-              E('input', { value: calInput, onChange: function (e) { setCalInput(e.target.value); }, placeholder: '例如：QRCo16H6024814158355232 或 UVJDbzE2SD...', className: INPUT + ' text-xs font-mono' }),
-              E(Btn, { variant: 'primary', size: 'sm', disabled: !calibrated, onClick: function () {
-                if (!calibrated || !sqr || !sqr.encodeDataUrl) return;
-                var dataUrl = sqr.encodeDataUrl(calibrated.code);
-                setPeriod({ from: calibrated.from, until: calibrated.until });
-                if (standalone) { if (p.isAdmin && p.venues && p.venues[0] && p.saveVenue) { p.saveVenue(Object.assign({}, p.venues[0], { gateQr: dataUrl, gateQrFrom: calibrated.from, gateQrDate: calibrated.until }), false).then(function (ok) { if (ok) { guard.saved(); p.flash('已將校正門禁碼設為場館當期預設', 'ok'); } }); } else { p.flash('已依實測碼更新下方 QR 圖示', 'ok'); } return; } p.saveEvent(Object.assign({}, ev, { gateQr: dataUrl, gateQrFrom: calibrated.from, gateQrDate: calibrated.until, gateQrVenue: ev.venueId || ev.place, syncVenueQr: !!ev.venueId }), false)
-                  .then(function (ok) { if (ok) { guard.saved(); p.flash('已依實測碼校正並同步至場館', 'ok'); } });
-              } }, standalone ? (p.isAdmin ? '校正並設為場館預設' : '套用校正碼') : '校正並套用')),
-            calibrated ? E('p', { className: 'text-[11px] font-mono ' + (calibrated.isDefaultOffset ? 'text-emerald-400' : 'text-[var(--gold)]') },
-              calibrated.isDefaultOffset
-                ? ('✓ 與目前線性同餘公式完全吻合（B = ' + calibrated.offsetB + '）')
-                : (calibrated.matchedYearModel
-                  ? ('✓ 命中跨年【' + calibrated.matchedYearModel + '】模型（新年度 B = ' + calibrated.offsetB + '）')
-                  : ('⚡ 計算出新校正偏移常數 B = ' + calibrated.offsetB + (calibrated.mod160Ok ? '（mod 160 = 32 結構相符）' : '（mod 160 結構已改變，可能換了乘數 A）')))) : null)) : null) : null,
+        !standalone && p.isAdmin && !!ev.gateQr ? E('p', { className: 'sm:col-span-2 text-xs ' + T3 }, '上傳後會自動同步至此場館與效期內的所有同場館活動；有效期間須涵蓋今天及活動日期。') : null) : null,
       D('gate-qr-content flex flex-col items-center justify-center gap-4 py-2 ' + (fullBright ? 'p-4 bg-white/95 rounded-2xl text-black' : ''),
         p.isAdmin ? E('input', {
           ref: fileInputRef, type: 'file', accept: 'image/*', className: 'hidden',
-          onChange: function (e) { handleFile(e.target.files && e.target.files[0]); }
+          onChange: function (e) { handleFile(e.target.files && e.target.files[0]); e.target.value = ''; /* 重選同一張也要觸發 */ }
         }) : null,
-        qrData ? D('talisman-frame p-3 shadow-2xl flex flex-col items-center justify-center cursor-pointer select-none', {
+        qrData ? D('talisman-frame p-3 shadow-2xl flex flex-col items-center justify-center transition-all cursor-pointer select-none ' + (fullBright ? 'scale-105' : 'hover:scale-[1.01]'), {
           role:'button', tabIndex:0, 'aria-pressed': fullBright, 'aria-label': '門禁 QR Code 白底增亮',
           title:'點擊切換白底高對比模式', onClick:function () { setFullBright(!fullBright); },
           onKeyDown:function (event) {
             if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setFullBright(!fullBright); }
           }
         },
+          /* 結界掃描光幕 */
+          D('talisman-scanner-beam'),
           D('talisman-corner left-1.5 top-1.5 border-l-2 border-t-2'),
           D('talisman-corner right-1.5 top-1.5 border-r-2 border-t-2'),
           D('talisman-corner left-1.5 bottom-1.5 border-l-2 border-b-2'),
@@ -6780,7 +6793,7 @@
         qrData ? D('gate-qr-info mt-2 flex items-center gap-2 text-center text-xs ' + (fullBright ? 'text-gray-700' : T3),
           S('gate-qr-date disp', '通行日期 ' + effectiveDate),
           E(Icon, { name: 'Info', size: 14, className: 'shrink-0 text-[var(--gold)]' }),
-          S('', standalone ? ('此為指定日期（' + effectiveDate + '）公式連續推算之門禁 QR，請對準球館閘門條碼機掃描入場。') : autoQr ? ('此為球館 ' + (monthOfEvent(ev) || todayKey().slice(0, 7)).replace('-', ' 年 ') + ' 月公用門禁碼，不需上傳；請對準球館閘門條碼機掃描入場。') : '此活動使用自訂門禁 QR，請對準球館閘門條碼機掃描入場。')) : null
+          S('', standalone ? ('此為指定日期（' + effectiveDate + '）的門禁 QR，請對準球館閘門條碼機掃描入場。') : autoQr ? ('此為球館 ' + (monthOfEvent(ev) || todayKey().slice(0, 7)).replace('-', ' 年 ') + ' 月公用門禁碼，不需上傳；請對準球館閘門條碼機掃描入場。') : '此活動使用自訂門禁 QR，請對準球館閘門條碼機掃描入場。')) : null
       ));
   }
 
@@ -7696,14 +7709,14 @@
           E('summary', null,
             D('flex min-w-0 items-center gap-2',
               E(Icon, { name: 'QrCode', size: 16, className: 'shrink-0 text-[var(--jade-300)]' }),
-              E('span', { className: 'min-w-0' }, ('門禁 QR Code（系統內建公用碼・' + DEFAULT_GATE_QR_MONTH.replace('-', ' 年 ') + ' 月＋全日期公式連續推算）'))),
+              E('span', { className: 'min-w-0' }, '門禁 QR Code（系統內建公用碼・亞伯林振興店）')),
             S('form-fold-hint shrink-0', f.gateQr ? '已設定' : '選填')),
           D('form-fold-body',
           f.gateQr ? D('mb-3 flex justify-end', E(Btn, {
               variant: 'danger', size: 'sm', icon: 'Trash2',
               onClick: function () { up('gateQr', ''); }
             }, '清除 QR 碼')) : null,
-          E('p', { className: 'mb-3 type-caption leading-relaxed ' + T3 }, '亞伯林振興店活動會依活動日期自動以線性同餘公式連續產生門禁 QR Code，不需手動填寫起迄日或上傳圖片；僅在需要強制覆蓋自訂圖片時才需設定下方欄位。'),
+          E('p', { className: 'mb-3 type-caption leading-relaxed ' + T3 }, '亞伯林振興店的活動會依活動日期自動產生門禁 QR Code，不需填寫起迄日或上傳圖片；要改用自訂圖片時才設定下方欄位。'),
           D('grid grid-cols-1 sm:grid-cols-2 gap-3',
             E(Field, { label: 'QR 碼有效起日' }, E('input', { type: 'date', value: f.gateQrFrom || '', className: INPUT, onChange: function (ev) { up('gateQrFrom', ev.target.value); } })),
             E(Field, { label: 'QR 碼有效迄日' },
