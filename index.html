@@ -28,9 +28,17 @@
 </script>
 
 <script id="rite-gate">
-  (function(){try{var q=location.search;if(/[?&]rite=0/.test(q))return;var force=/[?&]rite=1/.test(q),embedded=/[?&]embedded=1/.test(q);var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;var seen=false;try{seen=sessionStorage.getItem('luoyun-rite')==='1';}catch(e){}if(!force&&(reduce||seen))return;document.documentElement.classList.add('rite-on');if(force)document.documentElement.classList.add('rite-force');if(embedded)document.documentElement.classList.add('rite-embed');
-  /* 靽蝝ｇ??仿蝳桃?蝔??交畾菜?頝????桃蔗???渲????Ｕ?     ??函????銝?鞈港??Ｖ遙雿?撘Ⅳ嚗??銝摰??桃蔗????*/
-  setTimeout(function(){var r=document.getElementById('rite');if(r&&r.parentNode)r.parentNode.removeChild(r);},8000);}catch(e){}})();
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const root = document.documentElement;
+    if (q.get('embedded') === '1') root.classList.add('rite-embed');
+    if (q.get('rite') === '0' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    try {
+      if (q.get('rite') !== '1' && sessionStorage.getItem('luoyun-rite') === '1') return;
+    } catch (_) {}
+    root.classList.add('rite-on');
+    setTimeout(function () { root.classList.remove('rite-on'); }, 12000);
+  })();
 </script>
 <style>
   :root{
@@ -401,1160 +409,160 @@
 
 </head>
 <body>
-<!-- ===== 青竹流雲拍 · 入陣禮 ===== -->
+<!-- ===== 九劍破界 · 入陣禮 ===== -->
 <style id="rite-style">
-  /* 後台內嵌時，這個頁面只充當動畫幕布：不顯示、也不捲動舊前台。
-     底色一併透明，裂縫才會透出後台畫面，而不是一片黑，結尾也就不需要硬切換。 */
   html.rite-embed,html.rite-embed body{overflow:hidden!important;background:transparent!important}
-  html.rite-embed body>:not(#rite):not(script):not(style){display:none!important}
-  html.rite-embed body::before,html.rite-embed body::after{display:none!important}
-  #rite{
-    position:fixed;inset:0;z-index:400;overflow:hidden;cursor:pointer;contain:layout paint;
-    /* 幕布先鋪在 #rite 自己身上，碎片還沒建好的那幾百毫秒才不會露出底下；
-       開始裂開時撤掉，縫隙才看得到後面 */
-    background-image:var(--rite-veil);background-size:100% 100%;
-    background-position:0 0;background-repeat:no-repeat;
-    --rite-core:#EDFFF6;--rite-jade:#9BC3AE;--rite-deep:#1F6B55;
-    --rite-cyan:#4BB5BD;--rite-gold:#C9A961;--rite-void:#6A52C4;
-    --rite-flare:#FFFFFF;
-    --rite-wash:rgba(237,255,246,.2);
-    /* 空間裂縫：裂口本身是暗的，靠鋒緣發光撐出形狀 */
-    --rite-tear:#07031A;--rite-rim:#E4FDF0;--rite-rim-glow:#5FC79A;
-    /* 球拍的配色走 CSS 變數，兩種主題才能各自調到看得清楚 */
-    --blade-1:#0C3226;--blade-2:#3E8D6C;--blade-3:#E6FCF0;--blade-4:#5CB289;--blade-5:#0A2C21;
-    --grip-1:#0F2A21;--grip-2:#2E6049;--grip-3:#0B241C;
-    --leaf-1:#1B5442;--leaf-2:#57A882;--leaf-hi:#8FD3B1;
-    --node:#08251C;--node-hi:#D6F3E3;--ridge:#EDFFF6;
-    --rite-veil:
-      radial-gradient(52% 38% at 16% 8%, rgba(110,158,136,.22), transparent 64%),
-      radial-gradient(40% 30% at 86% 4%, rgba(201,169,97,.13), transparent 62%),
-      radial-gradient(66% 48% at 54% 102%, rgba(72,116,138,.22), transparent 66%),
-      linear-gradient(178deg,#0C161A 0%,#070E11 58%,#050A0C 100%);
-    transition:opacity .36s var(--ease),visibility .36s var(--ease);
-  }
-  #rite.is-done{opacity:0;visibility:hidden;pointer-events:none}
-  #rite.parting{background-image:none}
-
-  .rite-quake{position:absolute;inset:-26px}
-  #rite.is-primed .rite-quake{will-change:transform}
-  #rite.quake .rite-quake{animation:rite-quake .28s cubic-bezier(.3,.05,.2,.98)}
-  #rite.quake-hard .rite-quake{animation:rite-quake-hard .44s cubic-bezier(.18,.9,.28,1)}
-  @keyframes rite-quake{
-    0%{transform:translate3d(0,0,0) scale(1) rotate(0)}
-    18%{transform:translate3d(-14px,9px,0) scale(1.015) rotate(-.35deg)}
-    40%{transform:translate3d(12px,-10px,0) scale(1.01) rotate(.28deg)}
-    62%{transform:translate3d(-6px,5px,0) scale(1.005) rotate(-.15deg)}
-    82%{transform:translate3d(3px,-2px,0) scale(1.002) rotate(.08deg)}
-    100%{transform:translate3d(0,0,0) scale(1) rotate(0)}
-  }
-  @keyframes rite-quake-hard{
-    0%{transform:translate3d(0,0,0) scale(1) rotate(0)}
-    12%{transform:translate3d(-24px,14px,0) scale(1.03) rotate(-.75deg)}
-    28%{transform:translate3d(18px,-16px,0) scale(1.02) rotate(.6deg)}
-    46%{transform:translate3d(-12px,10px,0) scale(1.012) rotate(-.35deg)}
-    66%{transform:translate3d(7px,-6px,0) scale(1.006) rotate(.18deg)}
-    84%{transform:translate3d(-3px,2px,0) scale(1.002) rotate(-.08deg)}
-    100%{transform:translate3d(0,0,0) scale(1) rotate(0)}
-  }
-
-  /* 幕：依斬擊線切成數塊，以 3D 空間錯開翻轉，宛如虛空結界崩解 */
-  .rite-veils{position:absolute;inset:0;perspective:1100px;perspective-origin:center center}
-  .rite-shard{
-    position:absolute;inset:26px;background-image:var(--rite-veil);
-    background-size:100% 100%;background-position:0 0;background-repeat:no-repeat;
-    backface-visibility:hidden;transform-style:preserve-3d;
-  }
-  #rite.is-primed .rite-shard{will-change:transform,opacity}
-  .rite-shard.part{animation:rite-part 920ms cubic-bezier(.22,.02,.12,1) forwards;animation-delay:var(--d,0ms)}
-  @keyframes rite-part{
-    0%{transform:translate3d(0,0,0) scale(1) rotateX(0) rotateY(0) rotateZ(0);opacity:1}
-    /* 虛空黑洞引力：碎片崩解前先向中心裂縫微幅吸扯收縮 80ms */
-    11%{transform:translate3d(calc(var(--tx) * -.045),calc(var(--ty) * -.045),-38px) scale(.972) rotateX(calc(var(--rx,0deg) * -.06)) rotateY(calc(var(--ry,0deg) * -.06)) rotateZ(calc(var(--rz) * -.05));opacity:1}
-    24%{transform:translate3d(calc(var(--tx) * .12),calc(var(--ty) * .12),calc(var(--tz,40px) * .25)) scale(1.01) rotateX(calc(var(--rx,0deg) * .15)) rotateY(calc(var(--ry,0deg) * .15)) rotateZ(calc(var(--rz) * .12));opacity:1}
-    72%{opacity:.58}
-    100%{transform:translate3d(var(--tx),var(--ty),var(--tz,95px)) scale(.92) rotateX(var(--rx,18deg)) rotateY(var(--ry,18deg)) rotateZ(var(--rz));opacity:0}
-  }
-
-  /* 第一幕：元嬰威壓・天威壓境暗角與靈氣倒捲粒子（inset:-25% 預留出血邊界，縮放時絕不露出直角黑框） */
-  .rite-vignette{
-    position:absolute;inset:-25%;pointer-events:none;z-index:1;opacity:0;
-    background:radial-gradient(circle at 50% 50%,transparent 22%,rgba(2,6,8,.55) 52%,rgba(1,3,5,.92) 100%);
-  }
-  #rite.ignite .rite-vignette{animation:rite-vignette-press 760ms cubic-bezier(.2,.8,.2,1) forwards}
-  #rite.burst .rite-vignette{animation:rite-vignette-release 420ms var(--ease) forwards}
-  @keyframes rite-vignette-press{0%{opacity:0;transform:scale(1.12)}75%{opacity:1;transform:scale(.94)}100%{opacity:.95;transform:scale(.9)}}
-  @keyframes rite-vignette-release{to{opacity:0;transform:scale(1.25)}}
-
-  .rite-vortex{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:2}
-  .rite-qi-mote{
-    position:absolute;left:0;top:0;width:var(--mw,3px);height:var(--mh,28px);
-    margin-left:calc(var(--mw,3px) * -.5);margin-top:calc(var(--mh,28px) * -.5);
-    border-radius:999px;opacity:0;transform-origin:50% 50%;
-    background:linear-gradient(180deg,transparent 0%,var(--mc,#7FD6A0) 45%,#FFF5C0 88%,#FFFFFF 100%);
-    box-shadow:0 0 12px var(--mc,#7FD6A0),0 0 22px rgba(201,169,97,.75);
-    transform:rotate(var(--ma)) translateY(calc(-1 * var(--mr))) scaleY(.35);
-  }
-  #rite.ignite .rite-qi-mote{animation:qi-implode var(--md,620ms) cubic-bezier(.42,0,.12,1) var(--mdelay,0ms) forwards}
-  @keyframes qi-implode{
-    0%{opacity:0;transform:rotate(var(--ma)) translateY(calc(-1 * var(--mr))) scaleY(.35)}
-    20%{opacity:.95;transform:rotate(calc(var(--ma) + 18deg)) translateY(calc(-.78 * var(--mr))) scaleY(1.35)}
-    82%{opacity:1;transform:rotate(calc(var(--ma) + 72deg)) translateY(-18px) scaleY(.85)}
-    100%{opacity:0;transform:rotate(calc(var(--ma) + 96deg)) translateY(0) scale(.1)}
-  }
-
-  /* 極限凝滯幀（Hit-stop）：萬劍爆發前 60ms 視覺瞬白與空間定格（不對整頁 #rite 套 filter，避免全螢幕重新光柵化卡頓） */
-  #rite.hitstop .rite-stage{transform:translate(-50%,-50%) scale(1.06)}
-  #rite.hitstop .rite-wash{opacity:.32}
-  .rite-shockwave{
-    position:absolute;left:50%;top:50%;width:min(82vmin,38rem);height:min(82vmin,38rem);
-    margin-left:calc(min(82vmin,38rem) * -.5);margin-top:calc(min(82vmin,38rem) * -.5);
-    border-radius:50%;pointer-events:none;z-index:5;opacity:0;
-    border:2.5px solid rgba(255,238,170,.92);
-    box-shadow:0 0 38px rgba(127,214,160,.9),inset 0 0 28px rgba(201,169,97,.85);
-  }
-  .rite-shockwave.go{animation:rite-shock-expand 680ms cubic-bezier(.12,.88,.2,1) forwards}
-  @keyframes rite-shock-expand{
-    0%{opacity:.98;transform:scale(.08);border-width:5px}
-    55%{opacity:.78;border-width:2px}
-    100%{opacity:0;transform:scale(2.45);border-width:.5px}
-  }
-
-  /* 本命球拍周圍纏繞的「金色辟邪神雷」電弧（去 filter 化，改用雙重描邊特效達到零卡頓高光） */
-  .rite-thunder-arcs{position:absolute;inset:-24%;width:148%;height:148%;pointer-events:none;overflow:visible;z-index:4}
-  .rite-bolt-arc{
-    fill:none;stroke:#FFEAA0;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;
-    opacity:0;
-  }
-  .rite-bolt-arc.sub{stroke:#72F2C8;stroke-width:1.6}
-  #rite.ignite .rite-bolt-arc{animation:bolt-flicker 580ms steps(2,end) var(--td,40ms) infinite}
-  #rite.burst .rite-bolt-arc{animation:bolt-burst-out 260ms var(--ease) forwards}
-  @keyframes bolt-flicker{
-    0%,100%{opacity:0;stroke-dashoffset:0}
-    18%{opacity:.98;stroke-width:2.6}
-    36%{opacity:.15}
-    62%{opacity:.92;stroke-width:1.8}
-    84%{opacity:.25}
-  }
-  @keyframes bolt-burst-out{0%{opacity:1;transform:scale(1.05)}100%{opacity:0;transform:scale(1.65)}}
-
-  /* 全螢幕極光破空劍隙：三刀揮下時撕裂天幕的白熱震撼光痕 + 金色神雷雙色差光暈 */
-  .rite-rifts{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
-  .rite-rift-beam{
-    position:absolute;top:50%;left:-20%;width:140%;height:4px;opacity:0;
-    transform-origin:50% 50%;pointer-events:none;
-    background:linear-gradient(90deg,transparent 0%,rgba(201,169,97,.35) 12%,rgba(127,214,160,.85) 28%,#FFFFFF 50%,#FFE89E 65%,rgba(127,214,160,.9) 82%,transparent 100%);
-    box-shadow:0 -2px 18px rgba(255,224,130,.95),0 2px 26px rgba(127,214,160,1),0 0 64px rgba(115,92,220,.8);
-    transform:translate3d(var(--rx,0),var(--ry,0),0) rotate(var(--ra,0deg)) scaleX(0);
-  }
-  .rite-rift-beam.go{animation:rift-beam-slash 460ms cubic-bezier(.08,.9,.18,1) forwards}
-  @keyframes rift-beam-slash{
-    0%{opacity:0;transform:translate3d(var(--rx,0),var(--ry,0),0) rotate(var(--ra,0deg)) scaleX(.05)}
-    24%{opacity:1;transform:translate3d(var(--rx,0),var(--ry,0),0) rotate(var(--ra,0deg)) scaleX(1.18)}
-    65%{opacity:.94;transform:translate3d(var(--rx,0),var(--ry,0),0) rotate(var(--ra,0deg)) scaleX(1.34)}
-    100%{opacity:0;transform:translate3d(var(--rx,0),var(--ry,0),0) rotate(var(--ra,0deg)) scaleX(1.5)}
-  }
-
-  /* 劍痕是填色的紡錘形，不是等寬線條：中段最寬、兩端收尖，內蘊虛空星雲與金色辟邪雷弧 */
-  .rite-cracks{position:absolute;inset:26px;overflow:visible;z-index:2}
-  .crack .aura{fill:var(--rite-deep);opacity:0;fill-opacity:.34}
-  .crack .tear{fill:#04010D;opacity:0}
-  .crack .rift{fill:var(--rite-void);opacity:0;fill-opacity:.68}
-  /* 鋒緣：描同一條紡錘的外框，自然就是裂口上下兩道發光的邊（移除昂貴的 SVG filter:blur/drop-shadow，改以半透明寬描邊達成零卡頓發光） */
-  .crack .rimglow{fill:none;stroke:var(--rite-rim-glow);stroke-width:18;opacity:0;stroke-opacity:.38}
-  .crack .rim{fill:none;stroke:var(--rite-rim);stroke-width:2.6;opacity:0;stroke-opacity:.98}
-  .crack .flare{fill:var(--rite-flare);opacity:0;fill-opacity:.9}
-  .crack .spur{fill:none;stroke:var(--rite-rim);stroke-width:1.5;stroke-linecap:round;
-    stroke-linejoin:round;opacity:0;stroke-opacity:.9}
-  .crack .thunder-spur{fill:none;stroke:#FFE694;stroke-width:2.1;stroke-linecap:round;
-    stroke-linejoin:round;opacity:0}
-
-  .rite-cracks .sweep{transform-box:fill-box;transform-origin:0 50%;
-    transform:translate(var(--sx),var(--sy)) rotate(var(--sa)) scaleX(0)}
-  .rite-cracks .sweep.go{animation:rite-sweep 105ms cubic-bezier(.04,.92,.18,1) forwards}
-  @keyframes rite-sweep{to{transform:translate(var(--sx),var(--sy)) rotate(var(--sa)) scaleX(1)}}
-  .crack.cut .tear{opacity:.95}
-  .crack.cut .rim{opacity:1;animation:rim-cool 1.6s var(--ease) 105ms forwards}
-  .crack.cut .rimglow{opacity:.9;animation:glow-cool 1.6s var(--ease) 105ms forwards}
-  .crack.cut .aura{opacity:.55;animation:glow-cool 1.6s var(--ease) 105ms forwards}
-  .crack.cut .rift{opacity:.28;animation:rift-breathe 2.4s ease-in-out 105ms infinite}
-  .crack.cut .spur{opacity:.9;animation:glow-cool 1.6s var(--ease) 240ms forwards}
-  .crack.cut .thunder-spur{opacity:1;animation:thunder-spur-flash 520ms steps(2,end) 60ms forwards}
-  @keyframes thunder-spur-flash{0%{opacity:1}35%{opacity:.2}65%{opacity:.95}100%{opacity:0}}
-  /* 命中當下的白熱爆閃 */
-  .crack.cut .flare{opacity:0;animation:flare-hit 300ms cubic-bezier(.15,.75,.25,1) forwards}
-  @keyframes flare-hit{0%{opacity:1}22%{opacity:.85}100%{opacity:0}}
-  @keyframes rim-cool{0%{opacity:1}100%{opacity:.82}}
-  @keyframes glow-cool{100%{opacity:.45}}
-  @keyframes rift-breathe{0%,100%{opacity:.2}50%{opacity:.4}}
-  /* 幕開始裂開時，裂口的暗色要讓開，才看得到底下的頁面 */
-  #rite.parting .crack .tear{animation:tear-open 620ms var(--ease) forwards}
-  #rite.parting .crack .rift{animation:tear-open 620ms var(--ease) forwards}
-  @keyframes tear-open{to{opacity:0}}
-
-  /* 球拍凝聚的多重玄妙法陣（升級為去圓圈化・電影變形寬銀幕刀鋒高光與稜角劍芒） */
-  .rite-stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-    display:grid;place-items:center;pointer-events:none;z-index:3}
-  .rite-ring-outer,.rite-ring,.rite-ring2,.rite-bloom{position:absolute;grid-area:1/1}
-
-  /* WebGL / Canvas 即時物理分形電漿與三維星塵層（完全鎖定視窗正中央 50%, 50%） */
-  .rite-fx-canvas{
-    position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;
-  }
-  #rite.parting .rite-fx-canvas{opacity:0;transition:opacity 420ms var(--ease)}
-
-  /* 去除圓滑虛線圈，改為冷冽八角太虛劍罡稜線 */
-  .rite-ring-outer{
-    width:min(68vmin,31rem);height:min(68vmin,31rem);
-    border:1px solid rgba(216,184,116,.28);opacity:0;
-    clip-path:polygon(29% 0%,71% 0%,100% 29%,100% 71%,71% 100%,29% 100%,0% 71%,0% 29%);
-    box-shadow:0 0 45px rgba(92,214,184,.18),inset 0 0 32px rgba(216,184,116,.14);
-  }
-  #rite.ignite .rite-ring-outer{animation:ring-outer-in 1.2s var(--ease) forwards,orbit 28s linear infinite}
-  @keyframes ring-outer-in{0%{opacity:0;transform:scale(.4) rotate(-30deg)}55%{opacity:.65}100%{opacity:.32;transform:scale(1) rotate(0deg)}}
-
-  .rite-ring{width:min(50vmin,23rem);height:min(50vmin,23rem);
-    border:1px solid rgba(216,184,116,.48);opacity:0;
-    clip-path:polygon(50% 0%,85% 15%,100% 50%,85% 85%,50% 100%,15% 85%,0% 50%,15% 15%);
-    box-shadow:0 0 32px rgba(216,184,116,.32),inset 0 0 18px rgba(92,214,184,.22)}
-  #rite.ignite .rite-ring{animation:ring-in 1s var(--ease) 60ms forwards,orbit 14s linear infinite}
-
-  /* 改為電影級 Anamorphic Lens Flare（變形寬銀幕水平刀鋒高光），徹底消除圓滑泡泡感 */
-  .rite-ring2{width:min(92vw,56rem);height:3px;border:0;opacity:0;
-    background:linear-gradient(90deg,transparent 0%,rgba(92,214,184,.38) 24%,rgba(236,202,128,.92) 46%,#FFFFFF 50%,rgba(236,202,128,.92) 54%,rgba(92,214,184,.38) 76%,transparent 100%);
-    box-shadow:0 0 18px rgba(236,202,128,.9),0 0 36px rgba(92,214,184,.75)}
-  #rite.ignite .rite-ring2{animation:anamorphic-in 680ms cubic-bezier(.16,1,.3,1) 80ms forwards}
-  @keyframes anamorphic-in{0%{opacity:0;transform:scaleX(.08) scaleY(.4)}65%{opacity:1;transform:scaleX(1.08) scaleY(1.3)}100%{opacity:.88;transform:scaleX(1) scaleY(1)}}
-
-  /* 凡人修仙傳・掌天瓶（神秘小綠瓶）墨綠星海靈液核心與大庚劍陣八門古篆陣盤（純 radial-gradient 發光，不使用 filter:blur/drop-shadow 以維持 60FPS） */
-  .rite-vial-halo{
-    position:absolute;grid-area:1/1;width:min(30vmin,14rem);height:min(30vmin,14rem);
-    opacity:0;pointer-events:none;
-    background:radial-gradient(circle,rgba(255,252,238,.92) 0%,rgba(228,192,112,.58) 18%,rgba(54,168,142,.32) 46%,transparent 72%);
-  }
-  #rite.ignite .rite-vial-halo{animation:vial-pulse 620ms cubic-bezier(.16,1,.3,1) 40ms forwards}
-  #rite.burst .rite-vial-halo{animation:ring-out 360ms var(--ease) forwards}
-  @keyframes vial-pulse{
-    0%{opacity:0;transform:scale(.2)}
-    55%{opacity:.95;transform:scale(1.12)}
-    100%{opacity:.78;transform:scale(.95)}
-  }
-  .rite-array-runes{
-    position:absolute;grid-area:1/1;width:min(62vmin,28.5rem);height:min(62vmin,28.5rem);
-    opacity:0;pointer-events:none;color:rgba(236,204,128,.86);
-  }
-  #rite.ignite .rite-array-runes{animation:ring-in .95s var(--ease) 90ms forwards,orbit 22s linear reverse infinite}
-  #rite.burst .rite-array-runes{animation:ring-out 380ms var(--ease) forwards}
-
-  @keyframes ring-in{0%{opacity:0;transform:scale(.45)}55%{opacity:.85}100%{opacity:.5;transform:scale(1)}}
-
-  .rite-bloom{width:min(82vmin,38rem);height:min(82vmin,38rem);opacity:0;
-    background:radial-gradient(circle,rgba(226,190,118,.26) 0%,rgba(68,158,142,.18) 32%,rgba(14,32,38,.08) 56%,transparent 74%)}
-  #rite.ignite .rite-bloom{animation:bloom-in 1s var(--ease) 60ms forwards,bloom-pulse 2.2s ease-in-out 1s infinite alternate}
-  @keyframes bloom-in{0%{opacity:0;transform:scale(.55)}100%{opacity:1;transform:scale(1)}}
-  @keyframes bloom-pulse{0%{transform:scale(1);opacity:.75}100%{transform:scale(1.08);opacity:1}}
-
-  /* 青竹流雲拍（僅動畫 transform 與 opacity，禁止在 keyframes 內變更 filter:drop-shadow 避免逐幀重繪卡頓） */
-  .rite-racket-wrap{grid-area:1/1;display:grid;place-items:center}
-  #rite.ignite .rite-racket-wrap{animation:racket-float 3.4s ease-in-out 600ms infinite}
-  @keyframes racket-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-  .rite-racket{height:min(54vh,25rem);width:auto;opacity:0;overflow:visible}
-  #rite.is-primed .rite-racket{will-change:transform,opacity}
-  #rite.ignite .rite-racket{animation:racket-in 520ms cubic-bezier(.16,1,.3,1) 80ms forwards}
-  @keyframes racket-in{
-    0%{opacity:0;transform:scale(.72) translateY(24px)}
-    58%{opacity:1}
-    100%{opacity:1;transform:scale(1) translateY(0)}
-  }
-  #rite.burst .rite-racket{animation:racket-burst 300ms cubic-bezier(.34,.02,.2,1) forwards}
-  #rite.burst .rite-racket-wrap{animation:none}
-  @keyframes racket-burst{
-    0%{opacity:1;transform:scale(1)}
-    22%{opacity:1;transform:scale(1.28)}
-    100%{opacity:0;transform:scale(.3)}
-  }
-  #rite.burst .rite-ring,#rite.burst .rite-ring2,#rite.burst .rite-ring-outer,#rite.burst .rite-bloom{
-    animation:ring-out 400ms var(--ease) forwards}
-  @keyframes ring-out{to{opacity:0;transform:scale(1.68)}}
-
-  /* 球拍化成流雲拍陣（蜂雲劍陣），移除每個節點獨立的 filter:drop-shadow（原本 72*2=144 個高斯模糊層是造成 LAG 的最大元兇），改用純硬體加速漸層 */
-  .rite-swarm{position:absolute;left:50%;top:50%;width:0;height:0}
-  .rite-bee{position:absolute;left:0;top:0;width:0;height:0;
-    opacity:0;transform-origin:0 0;
-    transform:translate3d(var(--ox),var(--oy),0) rotate(var(--a)) translateY(0) rotate(var(--tilt))}
-  /* 靈氣：從握柄往後拉長的修長透亮翠金尾芒 */
-  .rite-bee::before{content:"";position:absolute;
-    left:calc(-6px * var(--bs));top:calc(-1 * var(--qi) - 62px * var(--bs));
-    width:calc(12px * var(--bs));height:var(--qi);
-    clip-path:polygon(50% 0,100% 100%,0 100%);
-    background:linear-gradient(180deg,transparent 0%,rgba(92,214,184,.28) 22%,rgba(140,225,195,.72) 60%,rgba(237,255,246,.98) 88%,#FFE898 100%);
-    transform-origin:50% 100%;transform:scaleY(.06)}
-  .rite-bee svg{position:absolute;left:calc(-13px * var(--bs));top:calc(-62px * var(--bs));
-    width:calc(26px * var(--bs));height:calc(62px * var(--bs));transform:rotate(180deg);overflow:visible}
-  #rite.is-primed .rite-bee{will-change:transform,opacity}
-  #rite.burst .rite-bee{animation:bee var(--bd) cubic-bezier(.04,.86,.16,1) var(--bdelay) forwards}
-  #rite.burst .rite-bee::before{animation:bee-qi var(--bd) cubic-bezier(.04,.86,.16,1) var(--bdelay) forwards}
-  @keyframes bee{
-    0%{opacity:0;transform:translate(0,0) rotate(var(--a)) translateY(0) rotate(var(--tilt))}
-    6%{opacity:1}
-    16%{transform:translate(var(--ox),var(--oy)) rotate(var(--a)) translateY(calc(var(--r) * .1)) rotate(var(--tilt))}
-    80%{opacity:1}
-    100%{opacity:0;transform:translate(var(--ox),var(--oy)) rotate(calc(var(--a) + var(--curve))) translateY(var(--r)) rotate(var(--tilt))}
-  }
-  @keyframes bee-qi{
-    0%{transform:scaleY(.06);opacity:0}
-    12%{opacity:1}
-    34%{transform:scaleY(1)}
-    78%{transform:scaleY(1);opacity:.95}
-    100%{transform:scaleY(.45);opacity:0}
-  }
-  /* 命中時沿刀口迸出的星火 */
-  .rite-sparks{position:absolute;inset:26px;pointer-events:none;z-index:2}
-  .rite-spark{position:absolute;width:var(--sw,2.8px);height:var(--sh,14px);margin:-7px 0 0 -1.4px;border-radius:2px;
-    background:linear-gradient(180deg,#FFFFFF 0%,rgba(201,169,97,.9) 24%,#C6F2DC 58%,rgba(155,195,174,0) 100%);
-    box-shadow:0 0 10px rgba(127,214,160,.9),0 0 18px rgba(201,169,97,.6);
-    opacity:0;transform-origin:50% 0;
-  }
-  .rite-spark.go{animation:spark var(--sd) cubic-bezier(.06,.72,.2,1) var(--sdl) forwards}
-  @keyframes spark{
-    0%{opacity:0;transform:rotate(var(--sa)) translateY(0) scaleY(.3)}
-    10%{opacity:1}
-    100%{opacity:0;transform:rotate(var(--sa)) translateY(var(--sr)) scaleY(2.6)}
-  }
-
-  .rite-flashes{position:absolute;inset:0;pointer-events:none;z-index:4}.rite-flash{position:absolute;inset:0;opacity:0;
-    background:radial-gradient(circle at var(--fx,50%) var(--fy,50%),rgba(237,255,246,.85),rgba(155,195,174,.2) 30%,transparent 62%)}
-  .rite-flash.go{animation:rite-flash 240ms var(--ease)}
-  @keyframes rite-flash{0%{opacity:0}8%{opacity:1}100%{opacity:0}}
-
-  .rite-wash{position:absolute;inset:0;opacity:0;background:var(--rite-wash);z-index:4}
-  #rite.wash .rite-wash{animation:rite-wash 260ms var(--ease)}
-  @keyframes rite-wash{0%{opacity:0}10%{opacity:1}100%{opacity:0}}
-
-  .rite-skip{position:absolute;left:50%;bottom:clamp(1.4rem,5vh,3rem);transform:translateX(-50%);
-    font:600 .68rem 'Noto Sans TC',sans-serif;letter-spacing:.24em;color:rgba(185,202,195,.5);
-    opacity:0;white-space:nowrap;z-index:10}
-  #rite.ignite .rite-skip{animation:skip-in .5s var(--ease) 950ms forwards}
-  @keyframes skip-in{to{opacity:1}}
-
-  /* ── 淺色主題：整組反過來配 ── */
-  html[data-theme="light"] #rite{
-    --rite-flare:#0E3A2C;
-    --rite-wash:rgba(18,50,40,.18);
-    --rite-tear:#0B1A18;--rite-rim:#FFFFFF;--rite-rim-glow:#2E7055;
-    --blade-1:#08271E;--blade-2:#2C7458;--blade-3:#CFF2E0;--blade-4:#37805F;--blade-5:#061F17;
-    --grip-1:#0A2018;--grip-2:#255039;--grip-3:#06180F;
-    --leaf-1:#144636;--leaf-2:#3C8A68;--leaf-hi:#7FC3A2;
-    --node:#04190F;--node-hi:#BFE8D3;--ridge:#F2FFF8;
-    --rite-veil:
-      radial-gradient(52% 38% at 16% 8%, rgba(122,163,138,.24), transparent 64%),
-      radial-gradient(42% 32% at 86% 4%, rgba(205,170,96,.24), transparent 62%),
-      linear-gradient(178deg,#FCF8EF 0%,#F4EDDF 58%,#EBE2D1 100%);
-  }
-  html[data-theme="light"] .rite-vignette{
-    background:radial-gradient(circle at 50% 50%,transparent 28%,rgba(198,176,136,.32) 60%,rgba(148,122,82,.58) 100%);
-  }
-  html[data-theme="light"] .rite-racket{
-    filter:drop-shadow(0 5px 8px rgba(18,52,42,.28))}
-  html[data-theme="light"] .rite-ring-outer{border-color:rgba(140,101,28,.35);box-shadow:0 0 25px rgba(46,112,85,.12)}
-  html[data-theme="light"] .rite-ring{border-color:rgba(140,101,28,.55)}
-  html[data-theme="light"] .rite-ring2{border-color:rgba(40,102,78,.45)}
-  html[data-theme="light"] .rite-bloom{
-    background:radial-gradient(circle,rgba(46,112,85,.17),rgba(140,101,28,.08) 42%,transparent 70%)}
-  html[data-theme="light"] .rite-bee::before{
-    background:linear-gradient(180deg,rgba(31,107,85,0) 0%,rgba(31,107,85,.42) 46%,rgba(12,52,39,.9) 100%)}
-  html[data-theme="light"] .rite-rift-beam{
-    background:linear-gradient(90deg,transparent 0%,rgba(46,112,85,.25) 15%,#0B1A18 50%,rgba(140,101,28,.8) 75%,transparent 100%);
-    box-shadow:0 0 22px rgba(46,112,85,.7)}
-  html[data-theme="light"] .rite-spark{
-    background:linear-gradient(180deg,#0C3427,#2E7055 42%,rgba(46,112,85,0));box-shadow:0 0 10px rgba(46,112,85,.6)}
-  html[data-theme="light"] .crack .aura{fill:#4E6B5C;opacity:.18;fill-opacity:.18}
-  html[data-theme="light"] .crack .rift{fill:#6B4FA8;fill-opacity:.5}
-  html[data-theme="light"] .crack.cut .aura{opacity:.18}
-  html[data-theme="light"] .crack.cut .flare{animation:flare-hit-light 300ms cubic-bezier(.15,.75,.25,1) forwards}
-  @keyframes flare-hit-light{0%{opacity:.85}22%{opacity:.6}100%{opacity:0}}
-  html[data-theme="light"] .rite-flash{mix-blend-mode:normal;
-    background:radial-gradient(circle at var(--fx,50%) var(--fy,50%),rgba(255,253,244,.95),rgba(201,169,97,.4) 28%,transparent 60%)}
-  html[data-theme="light"] .rite-skip{color:rgba(74,96,86,.62)}
-
-  @media (prefers-reduced-motion:reduce){html:not(.rite-force) #rite{display:none}}
+  html.rite-embed body>:not(#rite):not(script):not(style),html.rite-embed body::before,html.rite-embed body::after,
+  html:not(.rite-on) #rite{display:none!important}
+  #rite{position:fixed;inset:0;z-index:400;contain:strict;overflow:hidden;background:#031517;
+    cursor:pointer;user-select:none;touch-action:manipulation;transition:opacity .15s ease-out}
+  #rite.is-playing{background:transparent}
+  #rite.is-done{opacity:0}
+  /* WebKit 可能依播放器尺寸解碼，保留原始解析度。 */
+  #rite video{position:absolute;inset:0 auto auto 0;width:auto;height:auto;max-width:none;opacity:0;pointer-events:none}
+  #rite canvas{width:100%;height:100%;object-fit:cover;display:block}
+  .rite-skip{position:absolute;bottom:max(4%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+    font:500 clamp(12px,1.45vmin,15px)/1.5 system-ui,sans-serif;letter-spacing:.14em;white-space:nowrap;
+    color:#f5efe0;background:#031718b3;border:1px solid #dfd4a94d;border-radius:99px;
+    min-height:44px;padding:.5rem 1rem;cursor:pointer;transition:opacity .15s}
+  #rite.is-breaking .rite-skip{opacity:0}
+  @media (prefers-reduced-motion:reduce){#rite{display:none}}
 </style>
-
-<div id="rite" aria-hidden="true">
-  <div class="rite-vignette"></div>
-  <canvas class="rite-fx-canvas" id="riteFxCanvas" aria-hidden="true"></canvas>
-  <div class="rite-quake">
-    <div class="rite-veils"></div>
-    <div class="rite-rifts"></div>
-    <svg class="rite-cracks" aria-hidden="true"><defs></defs></svg>
-    <div class="rite-sparks"></div>
-  </div>
-  <div class="rite-stage">
-    <div class="rite-bloom"></div>
-    <div class="rite-vial-halo"></div>
-    <div class="rite-ring-outer"></div>
-    <svg class="rite-array-runes" viewBox="0 0 300 300" fill="none" aria-hidden="true">
-      <polygon points="150,8 250,50 292,150 250,250 150,292 50,250 8,150 50,50" stroke="rgba(216,184,116,.38)" stroke-width="1"/>
-      <polygon points="150,22 240,60 278,150 240,240 150,278 60,240 22,150 60,60" stroke="rgba(92,214,184,.36)" stroke-width="1"/>
-      <path d="M150 2 L150 24 M298 150 L276 150 M150 298 L150 276 M2 150 L24 150 M45 45 L62 62 M255 45 L238 62 M255 255 L238 238 M45 255 L62 238" stroke="rgba(236,202,128,.75)" stroke-width="1.4"/>
-      <g fill="currentColor" font-family="'Noto Serif TC',serif" font-size="10.5" font-weight="700" text-anchor="middle" letter-spacing="1">
-        <text x="150" y="16">乾·天劍</text><text x="255" y="54">兌·金雷</text>
-        <text x="286" y="154">離·青竹</text><text x="255" y="254">震·辟邪</text>
-        <text x="150" y="293">坤·大庚</text><text x="45" y="254">艮·須彌</text>
-        <text x="14" y="154">坎·蜂雲</text><text x="45" y="54">巽·劍蓮</text>
-      </g>
-    </svg>
-    <div class="rite-ring"></div>
-    <div class="rite-ring2"></div>
-    <div class="rite-vortex"></div>
-    <div class="rite-racket-wrap">
-      <svg class="rite-thunder-arcs" viewBox="0 0 240 460" fill="none" aria-hidden="true">
-        <path class="rite-bolt-arc" style="--td:0ms" d="M120 18 L96 54 L118 82 L78 136 L108 172 L72 228 L114 276 L96 342 L122 396"/>
-        <path class="rite-bolt-arc" style="--td:110ms" d="M124 24 L156 68 L128 108 L168 154 L132 204 L158 258 L118 322 L134 382"/>
-        <path class="rite-bolt-arc sub" style="--td:55ms" d="M62 84 L98 118 L58 168 L102 214 L146 176 L178 124 L148 76"/>
-        <path class="rite-bolt-arc sub" style="--td:165ms" d="M82 46 L124 84 L162 56 L136 138 L104 166 L132 248 L92 298"/>
-      </svg>
-      <svg class="rite-racket" viewBox="0 0 160 380" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <!-- 暗黑冷鍛玄鐵底框 × 青竹翠玉 × 辟邪暗金刀鋒切面漸層 -->
-          <linearGradient id="riteFrame" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#05110E"/>
-            <stop offset=".18" stop-color="#1E5A48"/>
-            <stop offset=".38" stop-color="#D8B872"/>
-            <stop offset=".5" stop-color="#FFFDF5"/>
-            <stop offset=".64" stop-color="#58C4A6"/>
-            <stop offset=".84" stop-color="#164236"/>
-            <stop offset="1" stop-color="#040C0A"/>
-          </linearGradient>
-          <linearGradient id="riteBevelGold" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#FFF6D6"/>
-            <stop offset=".35" stop-color="#E2BA68"/>
-            <stop offset=".7" stop-color="#8C6826"/>
-            <stop offset="1" stop-color="#2A1E08"/>
-          </linearGradient>
-          <linearGradient id="riteGrip" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#050D0B"/><stop offset=".35" stop-color="#1A382E"/><stop offset=".5" stop-color="#3A6B59"/><stop offset=".65" stop-color="#152E25"/><stop offset="1" stop-color="#040A08"/>
-          </linearGradient>
-          <!-- 高張力金雷竹絲編織拍網（雙向斜交 + 縱橫碳纖金屬線床） -->
-          <pattern id="riteStrings" width="7.5" height="7.5" patternUnits="userSpaceOnUse">
-            <path d="M0 7.5V0H7.5" stroke="#64C8AD" stroke-width=".6" stroke-opacity=".72"/>
-            <path d="M3.75 7.5V0M0 3.75H7.5" stroke="#E5C170" stroke-width=".42" stroke-opacity=".58"/>
-          </pattern>
-          <radialGradient id="riteSweetSpot" cx="50%" cy="46%" r="52%">
-            <stop offset="0" stop-color="#FFFDF4" stop-opacity=".42"/>
-            <stop offset=".38" stop-color="#5CD6B8" stop-opacity=".18"/>
-            <stop offset="1" stop-color="#071814" stop-opacity="0"/>
-          </radialGradient>
-          <!-- 寫實冷鍛 Isometric 方頭破界靈拍（去圓滑卡通化，具稜角裝甲切面與甜區劍芒） -->
-          <symbol id="riteRacket" viewBox="0 0 160 380" fill="none">
-            <!-- 拍頭破空刀鋒背光 -->
-            <path d="M80 2 L92 14 L80 26 L68 14 Z" fill="url(#riteBevelGold)" opacity=".85"/>
-            <!-- Isometric 方頭斜切拍框內網（非橢圓，具真實高階攻擊拍八角斜切甜區） -->
-            <path d="M46 18 L114 18 L138 48 L142 114 L118 168 L88 190 L72 190 L42 168 L18 114 L22 48 Z" fill="url(#riteStrings)"/>
-            <path d="M46 18 L114 18 L138 48 L142 114 L118 168 L88 190 L72 190 L42 168 L18 114 L22 48 Z" fill="url(#riteSweetSpot)"/>
-            <!-- 甜區中央「太虛十字劍芒」高光 -->
-            <path d="M80 34 L82.2 98 L126 101 L82.2 104 L80 168 L77.8 104 L34 101 L77.8 98 Z" fill="#FFFDF6" fill-opacity=".68"/>
-            <!-- 外層玄鐵重裝拍框切面 -->
-            <path d="M44 13 L116 13 L144 45 L148 116 L122 173 L89 196 L71 196 L38 173 L12 116 L16 45 Z" stroke="#040B09" stroke-width="10" stroke-linejoin="bevel"/>
-            <path d="M44 13 L116 13 L144 45 L148 116 L122 173 L89 196 L71 196 L38 173 L12 116 L16 45 Z" stroke="url(#riteFrame)" stroke-width="6.5" stroke-linejoin="bevel"/>
-            <!-- 內側辟邪金雷裝甲鑲邊 -->
-            <path d="M48 20 L112 20 L135 49 L139 113 L115 165 L87 187 L73 187 L45 165 L21 113 L25 49 Z" stroke="url(#riteBevelGold)" stroke-width="1.6" stroke-linejoin="miter"/>
-            <!-- 左右兩側破風刀翼護甲 (Blade Wings) -->
-            <path d="M16 45 L6 62 L10 118 L21 113 Z" fill="url(#riteBevelGold)" opacity=".9"/>
-            <path d="M144 45 L154 62 L150 118 L139 113 Z" fill="url(#riteBevelGold)" opacity=".9"/>
-            <!-- 拍頭頂端白熾寒芒刃口 -->
-            <path d="M42 12 L80 5 L118 12" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="square"/>
-            <!-- 立體稜角 T 字拍喉 (Forged Throat Gusset) -->
-            <path d="M62 188 L80 216 L98 188 L87 204 L85 282 L75 282 L73 204 Z" fill="url(#riteFrame)" stroke="url(#riteBevelGold)" stroke-width="1.2"/>
-            <!-- 中桿高剛性脊線與金雷導流槽 -->
-            <path d="M80 192 V282" stroke="#FFFDF6" stroke-width="1.8" stroke-opacity=".9"/>
-            <path d="M76.5 202 V278 M83.5 202 V278" stroke="#5CD6B8" stroke-width=".9" stroke-opacity=".75"/>
-            <!-- 劍格護手錐蓋 (Sword-Guard Cone Cap) -->
-            <polygon points="71,275 89,275 93,287 67,287" fill="url(#riteBevelGold)" stroke="#05100D" stroke-width="1"/>
-            <!-- 冷鍛八角握柄與暗金龍鱗纏帶 -->
-            <polygon points="70,287 90,287 88,360 72,360" fill="url(#riteGrip)" stroke="url(#riteBevelGold)" stroke-width="1.1"/>
-            <path d="M71 296L89 290M71 308L89 302M71 320L89 314M71 332L89 326M71 344L89 338M72 355L88 349" stroke="#D8B872" stroke-opacity=".72" stroke-width="1.6"/>
-            <!-- 握柄底蓋 (劍首鎮魂印) -->
-            <polygon points="66,359 94,359 90,372 80,377 70,372" fill="url(#riteBevelGold)" stroke="#FFF6D6" stroke-width="1"/>
-          </symbol>
-          <!-- 遠景冷冽小飛劍（青竹寒芒針劍，與靈拍交錯齊射） -->
-          <symbol id="riteSword" viewBox="0 0 40 380" fill="none">
-            <polygon points="20,0 28,58 24,295 20,320 16,295 12,58" fill="url(#riteFrame)"/>
-            <path d="M20 0 V315" stroke="#FFFFFF" stroke-width="2"/>
-            <polygon points="6,292 34,292 26,306 14,306" fill="url(#riteBevelGold)"/>
-            <rect x="17" y="306" width="6" height="58" fill="#122B23" stroke="url(#riteBevelGold)" stroke-width="1"/>
-            <polygon points="20,378 26,364 14,364" fill="url(#riteBevelGold)"/>
-          </symbol>
-        </defs>
-        <use href="#riteRacket"/>
-      </svg>
-    </div>
-    <div class="rite-swarm"></div>
-  </div>
-  <div class="rite-shockwave"></div>
-  <div class="rite-flashes"></div>
-  <div class="rite-wash"></div>
-  <div class="rite-skip">點擊任意處 · 直入宗門</div>
+<div id="rite">
+  <video muted playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
+  <canvas aria-hidden="true"></canvas>
+  <button type="button" class="rite-skip" aria-label="跳過九劍破界開場動畫">點擊任意處 · 直入宗門</button>
 </div>
-
 <script id="rite-js">
 (function () {
-  var root = document.documentElement;
-  var rite = document.getElementById('rite');
+  'use strict';
+  const root = document.documentElement, rite = document.getElementById('rite');
   if (!rite) return;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const hold = /[?&]hold=1(?:&|$)/.test(location.search);
+  const embedded = window.parent !== window;
+  let phase = 'waiting', watchdog, video, canvas, ctx, buffer;
+  let tall, width, height, lastFrame = -1;
+
+  function tell(rite) {
+    if (embedded) window.parent.postMessage({ rite }, location.origin);
+  }
 
   function dismiss() {
-    if (!rite || rite.classList.contains('is-done')) return;
-    (timers || []).forEach(clearTimeout);
-    clearInterval(speedTimer);
-    if (typeof cancelAnimationFrame === 'function' && fxRaf) cancelAnimationFrame(fxRaf);
-    root.classList.remove('rite-on');
+    if (phase === 'done') return;
+    phase = 'done';
+    clearTimeout(watchdog);
+    video?.pause();
+    if (ctx && video.ended) ctx.clearRect(0, 0, width, height);
+    tell('done');
     rite.classList.add('is-done');
-    try { sessionStorage.setItem('luoyun-rite', '1'); } catch (e) {}
+    try { sessionStorage.setItem('luoyun-rite', '1'); } catch (_) {}
     window.setTimeout(function () {
-      if (rite && rite.parentNode) rite.parentNode.removeChild(rite);
-      rite = null;
-      /* 內嵌在後台時回報一聲。兩邊的時鐘不同步（iframe 要先載入才起跑），
-         固定計時器會在碎片還在飛的時候把畫面切掉，所以改由這裡通知。 */
-      try {
-        if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ rite: 'done' }, location.origin);
-        }
-      } catch (e) {}
-    }, 400);
+      root.classList.remove('rite-on');
+      if (rite.parentNode) rite.parentNode.removeChild(rite);
+    }, 150);
   }
 
-  if (!root.classList.contains('rite-on')) {
-    if (rite.parentNode) rite.parentNode.removeChild(rite);
-    return;
+  // 同一格 H.264 內含彩色畫面與灰階透明遮罩，直式左右排列、橫式上下排列。
+  // 前段直接繪製，直到九劍落下才讀取像素。黑色遮罩讓下層真正的首頁透出。
+  function paint(time) {
+    // 第 122 格開始碎裂，第 142 格起場上已沒有碎片（60 fps）。
+    if (time >= 142 / 60) {
+      rite.classList.add('is-breaking');
+      ctx.clearRect(0, 0, width, height);
+      return;
+    }
+    if (time < 1.97) {
+      ctx.drawImage(video, 0, 0, width, height, 0, 0, width, height);
+      return;
+    }
+    if (!buffer) {
+      rite.classList.add('is-breaking');
+      const packed = document.createElement('canvas');
+      packed.width = video.videoWidth;
+      packed.height = video.videoHeight;
+      buffer = packed.getContext('2d', { willReadFrequently: true });
+    }
+    buffer.drawImage(video, 0, 0);
+    const color = buffer.getImageData(0, 0, width, height);
+    const mask = buffer.getImageData(tall ? width : 0, tall ? 0 : height, width, height).data;
+    for (let i = 0; i < mask.length; i += 4) {
+      const a = mask[i];
+      // 部分 WebKit 解碼器保留電視色階的 16–235，避免黑邊與殘影。
+      color.data[i + 3] = a < 24 ? 0 : a > 230 ? 255 : a;
+    }
+    ctx.putImageData(color, 0, 0);
   }
-  if (!root.classList.contains('rite-force') && matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    dismiss();
-    return;
-  }
 
-  var W, H, CUTS, crackEls, sparkEls, flashEls, riftBeamEls;
-  var veils = rite.querySelector('.rite-veils');
-  var cracksSvg = rite.querySelector('.rite-cracks');
-  var defs = cracksSvg ? cracksSvg.querySelector('defs') : null;
-  var swarm = rite.querySelector('.rite-swarm');
-  var sparkBox = rite.querySelector('.rite-sparks');
-  var flashBox = rite.querySelector('.rite-flashes');
-  var riftsBox = rite.querySelector('.rite-rifts');
-  var NS = 'http://www.w3.org/2000/svg';
-
-  /* 固定亂數，讓每次進場的裂縫形狀一致可預期 */
-  function rng(seed) {
-    return function () {
-      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
-      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-      return ((t ^ t >>> 14) >>> 0) / 4294967296;
-    };
-  }
-  var rand = rng(20260913);
-
-  /* 幾何在版面穩定後才算，寬高才不會少算捲軸 */
-  function buildCore() {
-  /* 量遮罩本身而不是 window.innerWidth，才不會把捲軸寬度算進去 */
-  var box = rite.getBoundingClientRect();
-  W = Math.round(box.width) || window.innerWidth;
-  H = Math.round(box.height) || window.innerHeight;
-  rand = rng(20260913);
-
-  /* 三道斬擊：通過點（視窗比例）、角度、起手方向 */
-  CUTS = [
-    { px: .52, py: .40, deg: -21, dir: 1 },
-    { px: .44, py: .62, deg: 26, dir: -1 },
-    { px: .63, py: .50, deg: -74, dir: 1 }
-  ].map(function (c) {
-    var r = c.deg * Math.PI / 180;
-    var dx = Math.cos(r), dy = Math.sin(r);
-    var P = [c.px * W, c.py * H];
-    return { P: P, d: [dx, dy], n: [-dy, dx], c: -(-dy * P[0] + dx * P[1]), dir: c.dir };
-  });
-
-  function side(cut, p) { return cut.n[0] * p[0] + cut.n[1] * p[1] + cut.c; }
-
-  /* 用半平面裁切視窗矩形，得到互不重疊的碎片 */
-  function clipHalf(poly, cut, sign) {
-    var out = [];
-    for (var i = 0; i < poly.length; i++) {
-      var p = poly[i], q = poly[(i + 1) % poly.length];
-      var dp = sign * side(cut, p), dq = sign * side(cut, q);
-      if (dp >= 0) out.push(p);
-      if ((dp > 0 && dq < 0) || (dp < 0 && dq > 0)) {
-        var t = dp / (dp - dq);
-        out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+  function frame(now, metadata) {
+    if (phase !== 'playing') return;
+    try {
+      const time = metadata ? metadata.mediaTime : video.currentTime;
+      const index = Math.floor(time * 60 + .001);
+      if (video.readyState >= 2 && index !== lastFrame) {
+        paint(time);
+        if (lastFrame === -1) rite.classList.add('is-playing');
+        lastFrame = index;
       }
-    }
-    return out;
-  }
-  function area(poly) {
-    var a = 0;
-    for (var i = 0; i < poly.length; i++) {
-      var p = poly[i], q = poly[(i + 1) % poly.length];
-      a += p[0] * q[1] - q[0] * p[1];
-    }
-    return Math.abs(a) / 2;
-  }
-  function centroid(poly) {
-    var x = 0, y = 0;
-    poly.forEach(function (p) { x += p[0]; y += p[1]; });
-    return [x / poly.length, y / poly.length];
+      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(frame);
+      else requestAnimationFrame(frame);
+    } catch (_) { dismiss(); }
   }
 
-  var rect = [[0, 0], [W, 0], [W, H], [0, H]];
-  var pieces = [];
-  for (var mask = 0; mask < 8; mask++) {
-    var poly = rect;
-    for (var k = 0; k < CUTS.length && poly.length; k++) {
-      poly = clipHalf(poly, CUTS[k], (mask >> k & 1) ? 1 : -1);
-    }
-    if (poly.length > 2 && area(poly) > 400) pieces.push(poly);
+  function go() {
+    if (phase !== 'ready') return;
+    phase = 'playing';
+    clearTimeout(watchdog);
+    watchdog = window.setTimeout(dismiss, 3700);
+    try {
+      video.play().catch(dismiss);
+      requestAnimationFrame(frame);
+    } catch (_) { dismiss(); }
   }
 
-  var cx = W / 2, cy = H / 2, reach = Math.max(W, H) * 1.35;
-  pieces.forEach(function (poly) {
-    var c = centroid(poly);
-    var vx = c[0] - cx, vy = c[1] - cy;
-    var len = Math.hypot(vx, vy) || 1;
-    var el = document.createElement('div');
-    el.className = 'rite-shard';
-    /* 往外多撐 0.7px，避免碎片之間出現髮絲縫。
-       座標存成百分比：視窗或 iframe 尺寸變動時，碎片與裂縫才會一起縮放而不會錯開 */
-    var pts = poly.map(function (p) {
-      var ox = p[0] - c[0], oy = p[1] - c[1], d = Math.hypot(ox, oy) || 1;
-      return ((p[0] + ox / d * .7) / W * 100).toFixed(3) + '% ' +
-             ((p[1] + oy / d * .7) / H * 100).toFixed(3) + '%';
-    }).join(',');
-    el.style.clipPath = 'polygon(' + pts + ')';
-    el.style.setProperty('--tx', (vx / len * reach).toFixed(1) + 'px');
-    el.style.setProperty('--ty', (vy / len * reach).toFixed(1) + 'px');
-    el.style.setProperty('--tz', ((rand() - .35) * 280).toFixed(1) + 'px');
-    el.style.setProperty('--rx', ((rand() - .5) * 40).toFixed(2) + 'deg');
-    el.style.setProperty('--ry', ((rand() - .5) * 40).toFixed(2) + 'deg');
-    el.style.setProperty('--rz', ((rand() - .5) * 24).toFixed(2) + 'deg');
-    /* 離中心越近的碎片先讓開 */
-    el.style.setProperty('--d', Math.round(len / Math.max(W, H) * 190) + 'ms');
-    if (veils) veils.appendChild(el);
-  });
-
-  if (cracksSvg) {
-    cracksSvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-    cracksSvg.setAttribute('width', W);
-    cracksSvg.setAttribute('height', H);
-    cracksSvg.setAttribute('preserveAspectRatio', 'none');
-  }
-
-  crackEls = CUTS.map(function (cut, idx) {
-    var tMin = -Infinity, tMax = Infinity;
-    [[cut.d[0], -cut.P[0], W - cut.P[0]], [cut.d[1], -cut.P[1], H - cut.P[1]]].forEach(function (ax) {
-      if (Math.abs(ax[0]) < 1e-6) return;
-      var t1 = ax[1] / ax[0], t2 = ax[2] / ax[0];
-      tMin = Math.max(tMin, Math.min(t1, t2));
-      tMax = Math.min(tMax, Math.max(t1, t2));
-    });
-    var pad = Math.max(W, H) * .08;
-    tMin -= pad; tMax += pad;
-    if (cut.dir < 0) { var sw = tMin; tMin = tMax; tMax = sw; }
-
-    function on(t, j) {
-      return [cut.P[0] + cut.d[0] * t + cut.n[0] * j, cut.P[1] + cut.d[1] * t + cut.n[1] * j];
-    }
-
-    /* 偏移量走「大多筆直、偶爾折一下」的路線，比等距鋸齒更像劍痕 */
-    var steps = 26, offs = [], walk = 0;
-    for (var i = 0; i <= steps; i++) {
-      walk += (rand() < .16 ? (rand() - .5) * 30 : (rand() - .5) * 3.5);
-      walk *= .84;
-      offs.push(walk * Math.sin(Math.PI * i / steps));
-    }
-
-    function pt(p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }
-    /* 紡錘形：沿刀痕兩側各偏移 w(u)，中段最寬、兩端收成一點 */
-    function spindle(width) {
-      var top = [], bot = [];
-      for (var i = 0; i <= steps; i++) {
-        var u = i / steps;
-        var t = tMin + (tMax - tMin) * u;
-        var w = width * Math.pow(Math.sin(Math.PI * u), .55);
-        top.push(on(t, offs[i] + w));
-        bot.push(on(t, offs[i] - w));
-      }
-      return 'M' + top.map(pt).join('L') + 'L' + bot.reverse().map(pt).join('L') + 'Z';
-    }
-
-    /* 沿著主裂縫岔出短叉與金色辟邪神雷鋸齒分支 */
-    var spurs = [], thunderSpurs = [];
-    for (var s = 0; s < 5; s++) {
-      var u0 = .22 + rand() * .56;
-      var i0 = Math.round(u0 * steps);
-      var base = on(tMin + (tMax - tMin) * u0, offs[i0]);
-      var lean = (rand() < .5 ? 1 : -1) * (.5 + rand() * .75);
-      var L = (38 + rand() * 68) * (rand() < .5 ? -1 : 1);
-      var mid = [base[0] + cut.d[0] * L * .52 + cut.n[0] * lean * 12,
-                 base[1] + cut.d[1] * L * .52 + cut.n[1] * lean * 12];
-      var end = [base[0] + cut.d[0] * L + cut.n[0] * lean * 42,
-                 base[1] + cut.d[1] * L + cut.n[1] * lean * 42];
-      if (s < 3) spurs.push('M' + pt(base) + 'L' + pt(mid) + 'L' + pt(end));
-      else {
-        var tip = [end[0] + cut.d[0] * L * .45 - cut.n[0] * lean * 18,
-                   end[1] + cut.d[1] * L * .45 - cut.n[1] * lean * 18];
-        thunderSpurs.push('M' + pt(base) + 'L' + pt(mid) + 'L' + pt(end) + 'L' + pt(tip));
-      }
-    }
-
-    /* 兩端淡出的遮罩：劍鋒中段最亮，配合紡錘寬度收尾 */
-    var a = on(tMin, 0), b = on(tMax, 0);
-    var gid = 'riteFade' + idx, mid2 = 'riteMask' + idx;
-    var grad = document.createElementNS(NS, 'linearGradient');
-    grad.setAttribute('id', gid);
-    grad.setAttribute('gradientUnits', 'userSpaceOnUse');
-    grad.setAttribute('x1', a[0]); grad.setAttribute('y1', a[1]);
-    grad.setAttribute('x2', b[0]); grad.setAttribute('y2', b[1]);
-    [['0', '#000'], ['0.24', '#fff'], ['0.6', '#fff'], ['0.88', '#4a4a4a'], ['1', '#000']].forEach(function (st) {
-      var stop = document.createElementNS(NS, 'stop');
-      stop.setAttribute('offset', st[0]);
-      stop.setAttribute('stop-color', st[1]);
-      grad.appendChild(stop);
-    });
-    if (defs) defs.appendChild(grad);
-    var mk = document.createElementNS(NS, 'mask');
-    mk.setAttribute('id', mid2);
-    mk.setAttribute('maskUnits', 'userSpaceOnUse');
-    mk.setAttribute('x', -pad); mk.setAttribute('y', -pad);
-    mk.setAttribute('width', W + pad * 2); mk.setAttribute('height', H + pad * 2);
-    var mr = document.createElementNS(NS, 'rect');
-    mr.setAttribute('x', -pad); mr.setAttribute('y', -pad);
-    mr.setAttribute('width', W + pad * 2); mr.setAttribute('height', H + pad * 2);
-    mr.setAttribute('fill', 'url(#' + gid + ')');
-    mk.appendChild(mr);
-    if (defs) defs.appendChild(mk);
-
-    /* 掃過去的剪裁框：讓整組圖層跟著劍鋒同時現形 */
-    var ang = Math.atan2(cut.d[1], cut.d[0]) * 180 / Math.PI;
-    if (tMax < tMin) ang += 180;
-    var span = Math.abs(tMax - tMin);
-    var cid = 'riteClip' + idx;
-    var cp = document.createElementNS(NS, 'clipPath');
-    cp.setAttribute('id', cid);
-    cp.setAttribute('clipPathUnits', 'userSpaceOnUse');
-    var cr = document.createElementNS(NS, 'rect');
-    cr.setAttribute('class', 'sweep');
-    cr.setAttribute('x', '0'); cr.setAttribute('y', '-300');
-    cr.setAttribute('width', span.toFixed(1)); cr.setAttribute('height', '600');
-    cr.style.setProperty('--sx', a[0].toFixed(1) + 'px');
-    cr.style.setProperty('--sy', a[1].toFixed(1) + 'px');
-    cr.style.setProperty('--sa', ang.toFixed(2) + 'deg');
-    cp.appendChild(cr);
-    if (defs) defs.appendChild(cp);
-
-    var g = document.createElementNS(NS, 'g');
-    g.setAttribute('class', 'crack');
-    g.setAttribute('mask', 'url(#' + mid2 + ')');
-
-    var inner = document.createElementNS(NS, 'g');
-    inner.setAttribute('clip-path', 'url(#' + cid + ')');
-    [['aura', 68], ['tear', 28], ['rift', 18], ['rimglow', 28], ['rim', 28], ['flare', 34]].forEach(function (L) {
-      var path = document.createElementNS(NS, 'path');
-      path.setAttribute('class', L[0]);
-      path.setAttribute('d', spindle(L[1]));
-      inner.appendChild(path);
-    });
-    spurs.forEach(function (sd) {
-      var path = document.createElementNS(NS, 'path');
-      path.setAttribute('class', 'spur');
-      path.setAttribute('d', sd);
-      inner.appendChild(path);
-    });
-    thunderSpurs.forEach(function (td) {
-      var path = document.createElementNS(NS, 'path');
-      path.setAttribute('class', 'thunder-spur');
-      path.setAttribute('d', td);
-      inner.appendChild(path);
-    });
-    g.appendChild(inner);
-    if (cracksSvg) cracksSvg.appendChild(g);
-
-    return {
-      g: g, sweep: cr, on: on, tMin: tMin, tMax: tMax, offs: offs, steps: steps,
-      n: cut.n, mid: on((tMin + tMax) / 2, 0), cut: cut
-    };
-  });
-
-  flashEls = crackEls.map(makeFlash);
-  riftBeamEls = crackEls.map(makeRiftBeam);
-  }
-
-  /* 蜂雲：青竹蜂雲劍・三層景深洪流（近中景為冷鍛暗金翠玉羽球拍 #riteRacket、遠景為冷冽小飛劍 #riteSword，使用 DocumentFragment 批次掛載與精簡數量以確保 60FPS 零卡頓） */
-  function buildSwarm() {
-  var vortexBox = rite.querySelector('.rite-vortex');
-  var moteCount = W < 560 ? 12 : 20;
-  var far = Math.max(W, H);
-  if (vortexBox) {
-    var vFrag = document.createDocumentFragment ? document.createDocumentFragment() : null;
-    for (var m = 0; m < moteCount; m++) {
-      var mote = document.createElement('div');
-      mote.className = 'rite-qi-mote';
-      mote.style.setProperty('--ma', ((m * 360 / moteCount) + (rand() - .5) * 14).toFixed(1) + 'deg');
-      mote.style.setProperty('--mr', (far * (.26 + rand() * .38)).toFixed(0) + 'px');
-      mote.style.setProperty('--mw', (2 + rand() * 2.5).toFixed(1) + 'px');
-      mote.style.setProperty('--mh', (22 + rand() * 34).toFixed(0) + 'px');
-      mote.style.setProperty('--mc', m % 3 === 0 ? '#FFE28A' : '#7FD6A0');
-      mote.style.setProperty('--md', (480 + rand() * 220).toFixed(0) + 'ms');
-      mote.style.setProperty('--mdelay', (rand() * 160).toFixed(0) + 'ms');
-      if (vFrag) vFrag.appendChild(mote); else vortexBox.appendChild(mote);
-    }
-    if (vFrag) vortexBox.appendChild(vFrag);
-  }
-  var beeCount = W < 560 ? 22 : 38;
-  var spread = Math.min(W, H) * .38;
-  var sFrag = document.createDocumentFragment ? document.createDocumentFragment() : null;
-  for (var b = 0; b < beeCount; b++) {
-    var bee = document.createElement('div');
-    bee.className = 'rite-bee';
-    var isForeground = b < 4;
-    var isBackground = b >= Math.floor(beeCount * .52);
-    var racket = document.createElementNS(NS, 'svg');
-    var use = document.createElementNS(NS, 'use');
-    /* 近景與中景使用冷鍛 Isometric 金屬羽球拍 #riteRacket；遠景小飛劍使用冷冽小飛劍 #riteSword */
-    use.setAttribute('href', isBackground ? '#riteSword' : '#riteRacket');
-    racket.setAttribute('viewBox', isBackground ? '0 0 40 380' : '0 0 160 380');
-    racket.appendChild(use);
-    bee.appendChild(racket);
-    /* 出生點：黃金角均勻鋪開、起點半徑散開 */
-    var base = (b * 137.508) % 360;
-    var oa = (base + (rand() - .5) * 45) * Math.PI / 180;
-    var od = spread * (.10 + Math.pow(rand(), .7) * .95);
-    bee.style.setProperty('--ox', (Math.cos(oa) * od).toFixed(1) + 'px');
-    bee.style.setProperty('--oy', (Math.sin(oa) * od).toFixed(1) + 'px');
-    /* 航向與出生方向脫鉤，交錯呼嘯穿梭 */
-    var dir = rand() < .22 ? rand() * 360 : base + (rand() - .5) * 160;
-    bee.style.setProperty('--a', dir.toFixed(1) + 'deg');
-    bee.style.setProperty('--curve', ((rand() - .5) * 42).toFixed(1) + 'deg');
-    var bs = isForeground ? (2.15 + rand() * .65) : (isBackground ? (.48 + rand() * .35) : (.92 + Math.pow(rand(), 1.1) * 1.15));
-    var qiLen = isForeground ? (far * (.28 + rand() * .18)) : (isBackground ? (far * (.22 + rand() * .28)) : (far * (.12 + rand() * .22)));
-    bee.style.setProperty('--r', (far * (isForeground ? (1.05 + rand() * .35) : (.68 + rand() * .68))).toFixed(0) + 'px');
-    bee.style.setProperty('--tilt', ((rand() - .5) * 22).toFixed(1) + 'deg');
-    bee.style.setProperty('--bs', bs.toFixed(2));
-    bee.style.setProperty('--qi', qiLen.toFixed(0) + 'px');
-    bee.style.setProperty('--bd', (isForeground ? (420 + rand() * 240) : (520 + rand() * 520)).toFixed(0) + 'ms');
-    bee.style.setProperty('--bdelay', (Math.pow(rand(), 1.4) * 210).toFixed(0) + 'ms');
-    if (sFrag) sFrag.appendChild(bee); else if (swarm) swarm.appendChild(bee);
-  }
-  if (sFrag && swarm) swarm.appendChild(sFrag);
-  sparkEls = [[18], [20], [28]].map(function (S, i) { return sparks(crackEls[i], S[0]); });
-  }
-
-  /* 即時物理渲染引擎（批次合併 Path 合批繪製・零 GC 物件分配・鎖定 DPR=1 確保 60FPS 絲滑流暢） */
-  var fxRaf = 0;
-  function startRealtimePhysicsFX() {
-    var cvs = rite ? rite.querySelector('.rite-fx-canvas') : null;
-    if (!cvs || !cvs.getContext) return;
-    var ctx = cvs.getContext('2d');
-    if (!ctx) return;
-    /* 特效層鎖定 1x 解析度渲染，像素填充率降低 75%，視覺光暈更柔和且完全不掉幀 */
-    cvs.width = W;
-    cvs.height = H;
-
-    var cx = W * 0.5, cy = H * 0.5;
-    var maxR = Math.hypot(W, H) * 0.65;
-    var dustCount = W < 560 ? 110 : 210;
-    /* 依顏色分為 3 個批次陣列，每幀只需 3 次 beginPath/stroke 呼叫（原本 820 次降低為 3 次！） */
-    var isLight = root.getAttribute('data-theme') === 'light';
-    var dustBuckets = [[], [], []];
-    var bucketCols = isLight ? ['#7E5710', '#1F5642', '#336E55'] : ['#FFF9E6', '#E4BE70', '#5CD6B8'];
-    for (var i = 0; i < dustCount; i++) {
-      var ang = rand() * Math.PI * 2;
-      var rad = 14 + Math.pow(rand(), 0.72) * maxR;
-      var bIdx = i % 5 === 0 ? 0 : (i % 2 === 0 ? 1 : 2);
-      dustBuckets[bIdx].push({
-        ang: ang,
-        rad: rad,
-        initR: rad,
-        omega: (1.4 + rand() * 2.6) * (46 / (rad + 24)),
-        infall: 0.58 + rand() * 0.62,
-        z: 0.3 + rand() * 1.6
-      });
-    }
-
-    var liveBolts = [];
-    function genBolt(x1, y1, x2, y2, disp, gens, col, lw) {
-      var pts = [{ x: x1, y: y1 }, { x: x2, y: y2 }];
-      var branches = [];
-      var curD = disp;
-      for (var g = 0; g < gens; g++) {
-        var next = [pts[0]];
-        for (var j = 0; j < pts.length - 1; j++) {
-          var p1 = pts[j], p2 = pts[j + 1];
-          var mx = (p1.x + p2.x) * 0.5 + (Math.random() - 0.5) * curD;
-          var my = (p1.y + p2.y) * 0.5 + (Math.random() - 0.5) * curD;
-          next.push({ x: mx, y: my }, p2);
-          if (g >= 1 && g <= 2 && Math.random() < 0.26) {
-            var bAng = Math.atan2(p2.y - p1.y, p2.x - p1.x) + (Math.random() - 0.5) * 1.25;
-            var bLen = Math.hypot(p2.x - p1.x, p2.y - p1.y) * (0.48 + Math.random() * 0.5);
-            branches.push(genBolt(mx, my, mx + Math.cos(bAng) * bLen, my + Math.sin(bAng) * bLen, curD * 0.45, 2, col, lw * 0.55));
-          }
-        }
-        pts = next;
-        curD *= 0.52;
-      }
-      return { pts: pts, branches: branches, col: col, lw: lw, life: 1, decay: 3.8 + Math.random() * 2.2 };
-    }
-
-    function traceBoltPath(b) {
-      if (b.pts.length < 2) return;
-      ctx.moveTo(b.pts[0].x, b.pts[0].y);
-      for (var k = 1; k < b.pts.length; k++) ctx.lineTo(b.pts[k].x, b.pts[k].y);
-      for (var m = 0; m < b.branches.length; m++) traceBoltPath(b.branches[m]);
-    }
-
-    function paintBolt(b) {
-      var a = b.life;
-      if (a <= 0.02) return;
-      ctx.beginPath();
-      traceBoltPath(b);
-      ctx.strokeStyle = b.col;
-      ctx.globalAlpha = a * 0.34;
-      ctx.lineWidth = b.lw * 4.2;
-      ctx.stroke();
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.globalAlpha = a * 0.92;
-      ctx.lineWidth = Math.max(1, b.lw * 0.85);
-      ctx.stroke();
-    }
-
-    var t0 = performance.now(), prev = t0;
-    var slashSpawned = [false, false, false];
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'miter';
-
-    function stepFX(now) {
-      if (!rite || rite.classList.contains('is-done') || rite.classList.contains('parting')) {
-        ctx.clearRect(0, 0, W, H);
-        return;
-      }
-      var dt = Math.min(0.05, (now - prev) / 1000) / SPEED;
-      prev = now;
-      var elapsed = ((now - t0) / 1000) / SPEED;
-
-      ctx.clearRect(0, 0, W, H);
-
-      var isFreeze = (elapsed >= 0.60 && elapsed < 0.66);
-      var effDt = isFreeze ? dt * 0.05 : dt;
-      var dustAlpha = elapsed > 0.66 ? Math.max(0, 1 - (elapsed - 0.66) * 1.2) : 0.78;
-
-      /* 1. 3D 引力星塵吸積盤（合批繪製：全場僅 3 次 stroke 呼叫，極速零負擔） */
-      if (dustAlpha > 0.02) {
-        ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
-        ctx.globalAlpha = dustAlpha;
-        ctx.lineWidth = 1.35;
-        var tilt = 0.68;
-        for (var bIdx = 0; bIdx < 3; bIdx++) {
-          var bucket = dustBuckets[bIdx];
-          ctx.strokeStyle = bucketCols[bIdx];
-          ctx.beginPath();
-          for (var i = 0; i < bucket.length; i++) {
-            var d = bucket[i];
-            if (elapsed < 0.66) {
-              d.ang += d.omega * effDt * (1 + elapsed * 3.5);
-              d.rad = Math.max(2, d.rad - d.initR * d.infall * effDt * 1.45);
-            } else {
-              d.ang += d.omega * effDt * 0.45;
-              d.rad += (290 + d.z * 310) * effDt;
-            }
-            var px = cx + Math.cos(d.ang) * d.rad;
-            var py = cy + Math.sin(d.ang) * d.rad * tilt;
-            var tx = cx + Math.cos(d.ang - 0.16) * (d.rad * 1.045);
-            var ty = cy + Math.sin(d.ang - 0.16) * (d.rad * 1.045) * tilt;
-            ctx.moveTo(tx, ty);
-            ctx.lineTo(px, py);
-          }
-          ctx.stroke();
-        }
-      }
-
-      /* 2. 隨時間觸發的高壓辟邪分形神雷（控制同屏上限 <= 5 道，4 代分形） */
-      if (elapsed < 1.38 && liveBolts.length < 5 && Math.random() < 0.24) {
-        var bAng = Math.random() * Math.PI * 2;
-        var bRad = 45 + Math.random() * Math.min(W, H) * 0.40;
-        var bCol = Math.random() < 0.68 ? '#FFE596' : '#64E8CC';
-        liveBolts.push(genBolt(cx, cy, cx + Math.cos(bAng) * bRad, cy + Math.sin(bAng) * bRad, 38, 4, bCol, 2.0));
-      }
-      var cutTimes = [0.92, 1.08, 1.23];
-      for (var s = 0; s < 3; s++) {
-        if (elapsed >= cutTimes[s] && !slashSpawned[s] && CUTS && CUTS[s]) {
-          slashSpawned[s] = true;
-          var span = Math.hypot(W, H) * 0.62;
-          var c = CUTS[s];
-          liveBolts.push(genBolt(c.P[0] - c.d[0] * span, c.P[1] - c.d[1] * span, c.P[0] + c.d[0] * span, c.P[1] + c.d[1] * span, 52, 4, '#FFF4D2', 2.8));
-        }
-      }
-
-      for (var k = liveBolts.length - 1; k >= 0; k--) {
-        var lb = liveBolts[k];
-        lb.life -= lb.decay * dt;
-        if (lb.life <= 0) liveBolts.splice(k, 1);
-        else paintBolt(lb);
-      }
-
-      if (elapsed < 1.55) {
-        fxRaf = requestAnimationFrame(stepFX);
-      } else {
-        ctx.clearRect(0, 0, W, H);
-      }
-    }
-    fxRaf = requestAnimationFrame(stepFX);
-  }
-
-  /* 命中時沿刀口迸出的星火，預先建立，命中時只啟動既有動畫 */
-  function sparks(c, count) {
-    var nodes = [];
-    var nAng = Math.atan2(c.n[1], c.n[0]) * 180 / Math.PI;
-    for (var i = 0; i < count; i++) {
-      var u = .16 + rand() * .68;
-      var p = c.on(c.tMin + (c.tMax - c.tMin) * u, c.offs[Math.round(u * c.steps)] || 0);
-      var el = document.createElement('div');
-      el.className = 'rite-spark';
-      el.style.left = p[0].toFixed(1) + 'px';
-      el.style.top = p[1].toFixed(1) + 'px';
-      el.style.setProperty('--sw', (2 + rand() * 2.5).toFixed(1) + 'px');
-      el.style.setProperty('--sh', (10 + rand() * 14).toFixed(0) + 'px');
-      el.style.setProperty('--sa', (nAng + 90 + (rand() < .5 ? 0 : 180) + (rand() - .5) * 60).toFixed(1) + 'deg');
-      el.style.setProperty('--sr', (55 + rand() * 165).toFixed(0) + 'px');
-      el.style.setProperty('--sd', (320 + rand() * 240).toFixed(0) + 'ms');
-      el.style.setProperty('--sdl', (rand() * 80).toFixed(0) + 'ms');
-      if (sparkBox) sparkBox.appendChild(el);
-      nodes.push(el);
-    }
-    return nodes;
-  }
-
-  function makeFlash(c) {
-    var el = document.createElement('div');
-    el.className = 'rite-flash';
-    el.style.setProperty('--fx', (c.mid[0] / W * 100).toFixed(1) + '%');
-    el.style.setProperty('--fy', (c.mid[1] / H * 100).toFixed(1) + '%');
-    if (flashBox) flashBox.appendChild(el);
-    return el;
-  }
-
-  function makeRiftBeam(c) {
-    if (!riftsBox) return null;
-    var el = document.createElement('div');
-    el.className = 'rite-rift-beam';
-    var ang = Math.atan2(c.cut.d[1], c.cut.d[0]) * 180 / Math.PI;
-    var mx = (c.mid[0] - W / 2).toFixed(1) + 'px';
-    var my = (c.mid[1] - H / 2).toFixed(1) + 'px';
-    el.style.setProperty('--rx', mx);
-    el.style.setProperty('--ry', my);
-    el.style.setProperty('--ra', ang.toFixed(2) + 'deg');
-    riftsBox.appendChild(el);
-    return el;
-  }
-
-  function pulse(cls) {
-    if (rite.classList.contains(cls)) {
-      var target = rite.querySelector(cls === 'wash' ? '.rite-wash' : '.rite-quake');
-      if (target && target.getAnimations) target.getAnimations().forEach(function (animation) { animation.currentTime = 0; });
-    } else {
-      rite.classList.add(cls);
-    }
-  }
-
-  /* 預覽用：?speed=N 放慢；?frame=N 在第 N 毫秒凍結畫面 */
-  var speedTimer;
-  var SPEED = 1, sm = /[?&]speed=([\d.]+)/.exec(location.search);
-  if (sm) SPEED = parseFloat(sm[1]) || 1;
-  if (SPEED !== 1 && document.getAnimations) {
-    speedTimer = window.setInterval(function () {
-      document.getAnimations().forEach(function (a) { a.playbackRate = 1 / SPEED; });
-    }, 60);
-  }
-
-  var timers = [];
-  function at(ms, fn) { timers.push(window.setTimeout(fn, ms * SPEED)); }
-
-  /* 頁面很大，內嵌腳本會比首次繪製早跑；統一等真正畫出第一幀再起算，
-     CSS 與 JS 的時間軸才不會錯開。 */
-  function run() {
-    rite.classList.add('ignite');
-    try { startRealtimePhysicsFX(); } catch (e) {}
-
-    var fm = /[?&]frame=(\d+)/.exec(location.search);
-    if (fm && document.getAnimations) {
-      window.setTimeout(function () {
-        timers.forEach(clearTimeout);
-        timers = [];
-        document.getAnimations().forEach(function (a) { a.pause(); });
-      }, parseInt(fm[1], 10));
-    }
-
-    /* 600ms 極限凝滯幀（Hit-stop），660ms 七十二口青竹蜂雲劍與氣浪環爆開 */
-    var shockEl = rite.querySelector('.rite-shockwave');
-    at(600, function () { rite.classList.add('hitstop'); });
-    at(660, function () {
-      rite.classList.remove('hitstop');
-      rite.classList.add('burst');
-      if (shockEl) shockEl.classList.add('go');
-    });
-
-    /* 三刀節奏越來越快，最後一刀最重 */
-    [[920, 22, false], [1080, 26, false], [1230, 36, true]].forEach(function (S, i) {
-      at(S[0], function () {
-        var c = crackEls[i];
-        c.g.classList.add('cut');
-        c.sweep.classList.add('go');
-        if (riftBeamEls && riftBeamEls[i]) riftBeamEls[i].classList.add('go');
-        sparkEls[i].forEach(function (el) { el.classList.add('go'); });
-        flashEls[i].classList.add('go');
-        pulse(S[2] ? 'quake-hard' : 'quake');
-        if (S[2]) pulse('wash');
-      });
-    });
-
-    at(1460, function () {
-      rite.classList.add('parting');
-      if (veils) veils.querySelectorAll('.rite-shard').forEach(function (el) { el.classList.add('part'); });
-    });
-
-    at(2200, dismiss);
-  }
-
-  var started = false, prepared = false, hold = /[?&]hold=1(?:&|$)/.test(location.search);
-  function tellReady() { try { if (window.parent && window.parent !== window) window.parent.postMessage({ rite:'ready' }, location.origin); } catch (e) {} }
-  function go() { if (started || !prepared || !rite || rite.classList.contains('is-done')) return; started = true; run(); }
   function prepare() {
-    if (prepared || !rite || rite.classList.contains('is-done')) return;
-    rite.classList.add('is-primed');
-    try { buildCore(); } catch (err) { dismiss(); return; }
-    requestAnimationFrame(function () { try { buildSwarm(); prepared = true; tellReady(); if (!hold) go(); } catch (err) { dismiss(); } });
-  }
-  function kick() {
-    requestAnimationFrame(function () { requestAnimationFrame(prepare); });
-    /* 背景分頁不會觸發 rAF，用計時器保底，否則遮罩會一直蓋住頁面 */
-    window.setTimeout(prepare, 500);
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', kick, { once: true });
-  } else {
-    kick();
-  }
-  window.addEventListener('message', function (ev) { if (ev.origin === location.origin && ev.data && ev.data.rite === 'start') go(); });
-  /* 最後的保險：無論發生什麼事，六秒後一定放行 */
-  if (!/[?&]frame=/.test(location.search)) {
-    window.setTimeout(function () { if (rite) dismiss(); }, 6000);
+    if (phase !== 'waiting') return;
+    phase = 'loading';
+    try {
+      tall = rite.clientHeight > rite.clientWidth;
+      video = rite.querySelector('video');
+      canvas = rite.querySelector('canvas');
+      video.muted = true;
+      video.addEventListener('error', dismiss);
+      video.addEventListener('ended', dismiss);
+      video.addEventListener('loadedmetadata', function () {
+        if (phase !== 'loading') return;
+        width = canvas.width = video.videoWidth / (tall ? 2 : 1);
+        height = canvas.height = video.videoHeight / (tall ? 1 : 2);
+        ctx = canvas.getContext('2d');
+        if (!ctx || width < 2 || height < 2) return dismiss();
+        phase = 'ready';
+        tell('ready');
+        if (!hold) go();
+      }, { once: true });
+      // 直接串流同源 MP4，讓 WebKit 能依播放進度要求位元組區間。
+      video.src = tall ? '/assets/rite-nine-tall-v1.mp4' : '/assets/rite-nine-wide-v1.mp4';
+    } catch (_) { dismiss(); }
   }
 
-  function skip() {
-    timers.forEach(clearTimeout);
-    timers = [];
-    dismiss();
+  if (!root.classList.contains('rite-on') || motion.matches) {
+    if (embedded) dismiss();
+    else rite.remove();
+    return;
   }
-  rite.addEventListener('click', skip);
+  rite.addEventListener('click', dismiss);
   window.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') skip();
-  }, { once: true });
+    if (phase !== 'done' && ['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); dismiss(); }
+  });
+  window.addEventListener('message', function (e) {
+    if (e.origin === location.origin && e.source === window.parent && e.data?.rite === 'start') go();
+  });
+  window.addEventListener('resize', function () {
+    if (tall !== undefined && tall !== (rite.clientHeight > rite.clientWidth)) dismiss();
+  });
+  if (motion.addEventListener) motion.addEventListener('change', function (e) { if (e.matches) dismiss(); });
+  watchdog = window.setTimeout(dismiss, 5000);
+  requestAnimationFrame(prepare);
 })();
 </script>
 <!-- ===== /入陣禮 ===== -->

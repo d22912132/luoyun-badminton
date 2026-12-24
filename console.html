@@ -671,8 +671,8 @@
   .seal-toast{ position:relative; overflow:hidden; }.seal-toast::after{ content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(circle at 15% 50%,rgba(155,195,174,.16),transparent 42%); animation:toast-glow .85s var(--ease) both; }
   @keyframes toast-glow{ from{opacity:0;transform:translateX(-25%)} to{opacity:.8;transform:translateX(10%)} }
   .enter-canvas-ritual{position:fixed;inset:0;z-index:90;overflow:hidden;background:#000;isolation:isolate}.enter-canvas-ritual canvas{display:block;width:100%;height:100%;touch-action:none}.ritual-skip{position:fixed;right:max(1.15rem,env(safe-area-inset-right));bottom:max(1.15rem,env(safe-area-inset-bottom));z-index:2;min-height:42px;padding:.65rem 1.05rem;border:1px solid rgba(201,255,224,.55);border-radius:999px;background:rgba(6,16,14,.72);box-shadow:0 0 18px rgba(127,214,160,.2),inset 0 1px 0 rgba(255,255,255,.14);color:#dfffee;font:600 .76rem 'Noto Serif TC',serif;letter-spacing:.18em;backdrop-filter:blur(10px);cursor:pointer;transition:transform .16s ease,background .16s ease}.ritual-skip:hover{background:rgba(39,108,78,.62);transform:translateY(-2px)}.ritual-skip:active{transform:scale(.96)}
-  /* 入宗禮保留完整飛拍、裂縫、碎片與火星；由同源 iframe 隔離其繪製範圍。 */
-  .console-rite-frame{position:fixed;inset:0;z-index:90;width:100%;height:100%;border:0;background:transparent;visibility:hidden;pointer-events:none}.console-rite-frame.is-active{visibility:visible}.rite-prep{position:fixed;inset:0;z-index:89;display:grid;place-items:center;background:radial-gradient(circle,rgba(67,125,96,.16),rgba(4,13,16,.92) 64%);color:var(--jade-100)}.rite-prep span{font:600 .7rem system-ui,sans-serif;letter-spacing:.24em;opacity:.7}
+  /* 九劍破界由同源 iframe 繪製，碎裂時透出目前頁面。 */
+  .console-rite-frame{position:fixed;inset:0;z-index:90;width:100%;height:100%;border:0;background:transparent;visibility:hidden;pointer-events:none}.console-rite-frame.is-active{visibility:visible;pointer-events:auto}.rite-prep{position:fixed;inset:0;z-index:89;width:100%;height:100%;border:0;cursor:pointer;display:grid;place-items:center;background:radial-gradient(circle,#173d35,#040d10 64%);color:#e7fff4}.rite-prep span{font:600 .7rem system-ui,sans-serif;letter-spacing:.24em;opacity:.7}
 
   /* ---------------- 全螢幕獨立分頁御劍法術轉場層 (Cinematic Tabs FX) & 護山大陣靈氣微塵 ---------------- */
   .ambient-qi-layer {
@@ -3209,11 +3209,13 @@
       } catch (e) { return false; }
     }), riteMounted = riteState[0], setRiteMounted = riteState[1];
     var riteMountedRef = useRef(riteMounted);
-    riteMountedRef.current = riteMounted;
     var riteLeavingState = useState(false), riteLeaving = riteLeavingState[0], setRiteLeaving = riteLeavingState[1];
+    riteMountedRef.current = riteMounted && !riteLeaving;
     var riteLeaveTimer = useRef(null);
     /* 入宗禮收尾：先 150ms 淡出再卸下 iframe（只用 setter 與 ref，事件監聽的舊閉包也能安全呼叫） */
     function closeRite() {
+      clearTimeout(landingTimer.current);
+      landingWaiting.current = false;
       riteMountedRef.current = false;
       setRiteLeaving(true);
       clearTimeout(riteLeaveTimer.current);
@@ -3296,7 +3298,7 @@
       if (motionReduced() || (!force && fxLevelNow() !== 'full')) return;
       clearTimeout(fxTimer.current); setFx({ kind: kind, key: Date.now() });
       /* 劍陣結束時由 EnterRitual 自己淡出並回報；這裡的計時只是保險，避免函式庫晚到時被提早切掉 */
-      fxTimer.current = setTimeout(function () { setFx(null); if (kind === 'landing') closeRite(); }, kind === 'landing' ? 6000 : (kind === 'enter' ? 4000 : 1150));
+      fxTimer.current = setTimeout(function () { setFx(null); if (kind === 'landing') closeRite(); }, kind === 'landing' ? 4200 : (kind === 'enter' ? 4000 : 1150));
     }
     function startLanding(force) {
       if (!riteMountedRef.current || motionReduced()) return;
@@ -3311,7 +3313,7 @@
       landingWaiting.current = false; clearTimeout(landingTimer.current); invokeFx('landing', force);
       try { localStorage.setItem('luoyun-rite-day', todayKey()); } catch (e) {}
       requestAnimationFrame(function () { requestAnimationFrame(function () {
-        if (riteFrame.current && riteFrame.current.contentWindow) {
+        if (riteMountedRef.current && riteReady.current && riteFrame.current?.contentWindow) {
           riteFrame.current.contentWindow.postMessage({ rite:'start' }, window.location.origin);
         }
       }); });
@@ -3323,13 +3325,13 @@
         localStorage.removeItem('luoyun-rite-suppress');
         sessionStorage.removeItem('luoyun-rite');
       } catch (e) {}
-      landingPlayed.current = false;
+      landingPlayed.current = true;
       riteReady.current = false;
-      landingWaiting.current = true;
       riteMountedRef.current = true;
       clearTimeout(riteLeaveTimer.current); setRiteLeaving(false);
       setRiteEpoch(function (k) { return k + 1; });
       setRiteMounted(true);
+      startLanding(true);
     }
     function flash(msg, kind, fxKind) {
       var item = { id: Date.now() + Math.random(), msg: msg, kind: kind || 'ok', fx: fxKind || '' };
@@ -3457,23 +3459,24 @@
       tick(); return function () { alive = false; document.removeEventListener('visibilitychange', onVis); clearTimeout(timer); clearTimeout(landingTimer.current); toastTimers.current.forEach(clearTimeout); clearTimeout(fxTimer.current); };
     }, []);
 
+    function finishRite() {
+      if (!riteMountedRef.current) return;
+      clearTimeout(fxTimer.current);
+      try { sessionStorage.setItem('luoyun-rite', '1'); localStorage.setItem('luoyun-rite-day', todayKey()); } catch (e) {}
+      setFx(null); closeRite();
+    }
     useEffect(function () {
       function onRiteDone(ev) {
         if (ev.origin !== window.location.origin || !ev.data || !riteMountedRef.current || ev.source !== riteFrame.current?.contentWindow) return;
         if (ev.data.rite === 'ready') {
           riteReady.current = true;
-          if (landingWaiting.current || riteMountedRef.current) {
+          if (landingWaiting.current) {
             if (startLandingRef.current) startLandingRef.current(true);
           }
           return;
         }
         if (ev.data.rite !== 'done') return;
         finishRite();
-      }
-      function finishRite() {
-        clearTimeout(fxTimer.current); clearTimeout(landingTimer.current);
-        try { sessionStorage.setItem('luoyun-rite', '1'); localStorage.setItem('luoyun-rite-day', todayKey()); } catch (e) {}
-        setFx(null); closeRite();
       }
       /* 焦點在主頁面時，Esc 也能直接略過入宗禮 */
       function onRiteKey(ev) { if (ev.key === 'Escape' && riteMountedRef.current) finishRite(); }
@@ -3634,8 +3637,8 @@
             var run = discard.run; unsavedRef.current = false; setDiscard(null); run();
           } }, '放棄變更')]
       }, E('p', { className: 'text-sm ' + T2 }, '離開後，尚未儲存的內容會遺失。你可以返回繼續編輯。')) : null,
-       riteMounted ? E('iframe', { key: 'rite-frame-' + riteEpoch, ref:riteFrame, className:'console-rite-frame' + ((fx && fx.kind === 'landing') || riteLeaving ? ' is-active' : '') + (riteLeaving ? ' is-leaving' : ''), src:'/rite.html?rite=1&embedded=1&hold=1', scrolling:'no', title:'青竹流雲拍・入陣禮' }) : null,
-       fx && fx.kind === 'landing-wait' ? D('rite-prep', S(null, '雲門凝聚中')) : null,
+       riteMounted ? E('iframe', { key: 'rite-frame-' + riteEpoch, ref:riteFrame, className:'console-rite-frame' + ((fx && fx.kind === 'landing') || riteLeaving ? ' is-active' : '') + (riteLeaving ? ' is-leaving' : ''), src:'/rite.html?rite=1&embedded=1&hold=1', scrolling:'no', title:'九劍破界・入陣禮' }) : null,
+       fx && fx.kind === 'landing-wait' ? E('button', { type:'button', className:'rite-prep', onClick:finishRite }, S(null, '雲門凝聚中 · 點一下跳過')) : null,
        fx && fx.kind !== 'landing' && fx.kind !== 'landing-wait' ? E(SectEffect, { key: fx.key, kind: fx.kind, onSkip: function () { clearTimeout(fxTimer.current); setFx(null); } }) : null));
   }
 

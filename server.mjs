@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { isRiteVideo, riteVideoResponse } from './rite-video.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -27,7 +28,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
     setupToken = readFileSync(file, 'utf8').trim();
   }
   const readConsole = () => readFileSync(resolve(root, 'console.html'), 'utf8');
-  const versionFiles = ['public/pwa.js', 'public/pwa.css', 'service-worker.js'];
+  const versionFiles = ['index.html', 'public/pwa.js', 'public/pwa.css', 'service-worker.js'];
   const localVersion = (html = readConsole()) => {
     const stylesAndScripts = versionFiles.map(name => readFileSync(resolve(root, name), 'utf8'));
     return createHash('sha256').update([html, ...stylesAndScripts].join('\n')).digest('hex').slice(0, 20);
@@ -81,6 +82,12 @@ export function createApp({ dataDir = process.env.DATA_DIR || resolve(root, 'dat
     if (pwa) {
       res.writeHead(pwa.status, Object.fromEntries(pwa.headers));
       return res.end(Buffer.from(await pwa.arrayBuffer()));
+    }
+    if (isRiteVideo(url.pathname) && ['GET', 'HEAD'].includes(req.method)) {
+      const bytes = readFileSync(resolve(root, 'public' + url.pathname));
+      const response = riteVideoResponse(bytes, req.method, req.headers.range);
+      res.writeHead(response.status, Object.fromEntries(response.headers));
+      return res.end(req.method === 'HEAD' ? undefined : Buffer.from(await response.arrayBuffer()));
     }
     const vendorType = vendorAssets.get(url.pathname);
     const assetType = vendorType || publicAssets.get(url.pathname);

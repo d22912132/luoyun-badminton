@@ -1,3 +1,4 @@
+import { isRiteVideo, riteVideoResponse } from './rite-video.mjs';
 import { DurableObject } from 'cloudflare:workers';
 import { createHandler, seed } from './club.mjs';
 import { getOfficialCalendar, supportedCalendarYears } from './calendar.mjs';
@@ -88,6 +89,12 @@ export default {
     if (path === '/console.html') return serveConsole(request, version);
     if (path === '/rite.html') {
       return new Response(request.method === 'HEAD' ? null : liveHtml(versionedHtml(indexHtml, version)), { headers });
+    }
+    if (isRiteVideo(path)) {
+      // 資產服務可能忽略 Range，播放器首次要求的兩個位元組也必須正確回傳。
+      const asset = await env.ASSETS.fetch(new Request(request.url));
+      if (!asset.ok) return asset;
+      return riteVideoResponse(new Uint8Array(await asset.arrayBuffer()), request.method, request.headers.get('Range'));
     }
     if (env.ASSETS) {
       const res = await env.ASSETS.fetch(request);

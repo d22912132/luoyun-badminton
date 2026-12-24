@@ -72,6 +72,31 @@ test('shared club: authentication, permissions, persistence, validation and conf
     assert.equal(rite.headers.get('cache-control'), 'no-store');
     assert.match(await rite.text(), /<script type="application\/json" id="snapshot">\{\}<\/script>/);
   });
+  await t.test('九劍破界兩種構圖均支援 2.5 秒播放、探測與分段讀取', async () => {
+    for (const orientation of ['tall', 'wide']) {
+      const path = '/assets/rite-nine-' + orientation + '-v1.mp4';
+      const bytes = readFileSync(new URL('../public' + path, import.meta.url));
+      assert.equal(bytes.toString('ascii', 4, 8), 'ftyp');
+      const header = bytes.indexOf('mvhd');
+      assert.ok(header > 0 && header < bytes.indexOf('mdat'), '影片資訊應置於檔案前方');
+      assert.equal(bytes[header + 4], 0);
+      assert.equal(bytes.readUInt32BE(header + 20) / bytes.readUInt32BE(header + 16), 2.5);
+      const head = await fetch(base + path, { method: 'HEAD' });
+      assert.equal(head.headers.get('content-type'), 'video/mp4');
+      assert.equal(head.headers.get('accept-ranges'), 'bytes');
+      assert.match(head.headers.get('cache-control'), /immutable/);
+      assert.equal(Number(head.headers.get('content-length')), bytes.length);
+      for (const [range, first, last] of [['0-1', 0, 1], ['-4', bytes.length - 4, bytes.length - 1], ['128-', 128, bytes.length - 1]]) {
+        const result = await fetch(base + path, { headers: { Range: 'bytes=' + range } });
+        assert.equal(result.status, 206);
+        assert.equal(result.headers.get('content-range'), 'bytes ' + first + '-' + last + '/' + bytes.length);
+        assert.deepEqual(Buffer.from(await result.arrayBuffer()), bytes.subarray(first, last + 1));
+      }
+      const pastEnd = await fetch(base + path, { headers: { Range: 'bytes=' + bytes.length + '-' } });
+      assert.equal(pastEnd.status, 416);
+      assert.equal(pastEnd.headers.get('content-range'), 'bytes */' + bytes.length);
+    }
+  });
   await t.test('background assets support GET and HEAD without exposing other files', async () => {
     for (const name of ['yunmeng-mountains-v1.webp', 'yunmeng-mountains-small-v1.webp',
         'yunmeng-dark-v1.jpg', 'yunmeng-dark-small-v1.jpg',

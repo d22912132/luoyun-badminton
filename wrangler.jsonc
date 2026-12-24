@@ -6,7 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "version_metadata": { "binding": "APP_VERSION" },
-  "assets": { "directory": "./public" },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/assets/rite-nine-*"]
+  },
   "durable_objects": {
     "bindings": [{ "name": "CLUB", "class_name": "Club" }]
   },
